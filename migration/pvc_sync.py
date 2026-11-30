@@ -1,7 +1,8 @@
 """Scan every cms PVC on Geddes and Geddes2 and write pvc-sync.json.
 
-One short-lived read-only pod per PVC (label app=pvc-sync-scan), placed on
-the node of the pod already using it, so RWO volumes attach. Usage:
+Each user home (claim-*) is its own volume. A volume on both clusters gets one
+short-lived read-only pod per side, placed on the node of the pod already
+using it, so RWO volumes attach. Usage:
 
     python3 pvc_sync.py [--only NAME ...] [--merge]
 
@@ -74,10 +75,9 @@ def quantity(q: str | None) -> int | None:
     return int(float(q))
 
 
-def inventory(ctx: str) -> tuple[dict[str, Any], int]:
+def inventory(ctx: str) -> dict[str, Any]:
     pvcs = json.loads(kubectl(ctx, "get", "pvc", "-o", "json"))["items"]
     pods = json.loads(kubectl(ctx, "get", "pod", "-o", "json"))["items"]
-    users = 0
     out = {}
     nodes: dict[str, set[str]] = {}
     for p in pods:
@@ -89,9 +89,6 @@ def inventory(ctx: str) -> tuple[dict[str, Any], int]:
                 nodes.setdefault(c["claimName"], set()).add(p["spec"]["nodeName"])
     for pvc in pvcs:
         name = pvc["metadata"]["name"]
-        if name.startswith("claim-"):
-            users += 1
-            continue
         if name in SKIP or name in NOT_MIGRATED:
             continue
         out[name] = {
@@ -102,8 +99,9 @@ def inventory(ctx: str) -> tuple[dict[str, Any], int]:
             "accessMode": (pvc["spec"].get("accessModes") or ["?"])[0],
             "phase": pvc["status"].get("phase"),
             "nodes": sorted(nodes.get(name, [])),
+            "kind": "home" if name.startswith("claim-") else "service",
         }
-    return out, users
+    return out
 
 
 def pod_manifest(ctx: str, name: str, pvc: str, node: str | None) -> dict[str, Any]:
@@ -237,6 +235,7 @@ def dashboard_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         row = {
             "pvc": r["pvc"],
+            "kind": "home" if r["pvc"].startswith("claim-") else "service",
             "status": r["status"],
             "status_text": r["statusText"],
             "scanned_at": r["scannedAt"],
@@ -261,28 +260,6 @@ def dashboard_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
             row["top_match"] = None
         rows.append(row)
 
-    u = doc["userHomes"]
-    rows.append(
-        {
-            "pvc": "User homes (claim-*)",
-            "status": "missing" if not u.get("geddes2") else "unscanned",
-            "status_text": f"{u.get('geddes2', 0)} of {u.get('geddes', 0)} on Geddes2",
-            "scanned_at": doc["generatedAt"],
-            "geddes_class": None,
-            "geddes_capacity": None,
-            "geddes_files": None,
-            "geddes_bytes": None,
-            "geddes_unreadable": None,
-            "geddes_hash": None,
-            "geddes2_class": None,
-            "geddes2_capacity": None,
-            "geddes2_files": None,
-            "geddes2_bytes": None,
-            "geddes2_unreadable": None,
-            "geddes2_hash": None,
-            "top_match": None,
-        }
-    )
     order = {
         "synced": 0,
         "differs": 1,
@@ -296,6 +273,23 @@ def dashboard_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def walk_targets(
+    inv: dict[str, dict[str, Any]], names: list[str]
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """(context, pvc, info) to fingerprint: only volumes on both clusters can match."""
+    jobs = []
+    for n in names:
+        if not all(n in inv[ctx] for ctx in CONTEXTS):
+            continue
+        for ctx in CONTEXTS:
+            info = inv[ctx][n]
+            if (info["capacity"] or 0) >= TOO_LARGE:
+                info["tooLarge"] = True
+                continue
+            jobs.append((ctx, n, info))
+    return jobs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
@@ -303,23 +297,12 @@ def main() -> None:
     ap.add_argument("--merge", action="store_true", help="keep other rows from --out")
     args = ap.parse_args()
 
-    inv, users = {}, {}
-    for ctx in CONTEXTS:
-        inv[ctx], users[ctx] = inventory(ctx)
+    inv = {ctx: inventory(ctx) for ctx in CONTEXTS}
     names = sorted(set(inv["geddes"]) | set(inv["geddes2"]))
     if args.only:
         names = [n for n in names if n in args.only]
 
-    jobs = []
-    for n in names:
-        for ctx in CONTEXTS:
-            info = inv[ctx].get(n)
-            if not info:
-                continue
-            if (info["capacity"] or 0) >= TOO_LARGE:
-                info["tooLarge"] = True
-                continue
-            jobs.append((ctx, n, info))
+    jobs = walk_targets(inv, names)
 
     with cf.ThreadPoolExecutor(8) as pool:
         futs = {pool.submit(scan, *j): j for j in jobs}
@@ -352,7 +335,6 @@ def main() -> None:
         rows[n] = row
     doc = {
         "generatedAt": now,
-        "userHomes": users,
         "rows": [rows[k] for k in sorted(rows)],
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)

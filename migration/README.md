@@ -64,7 +64,8 @@ python3 migration/pvc_sync.py --only NAME --merge               # one volume, ke
 ```
 
 `NOT_MIGRATED` in `pvc_sync.py` lists the volumes that are never copied.
-Volumes of 1 TiB or more, and per-user home volumes, are listed but not walked.
+Each user home (`claim-*`) is a volume of its own. A volume is walked only when
+it exists on both clusters; volumes of 1 TiB or more are listed but not walked.
 
 ## Testing
 

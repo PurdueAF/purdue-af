@@ -171,6 +171,39 @@ def test_sync_status(pvc_sync, geddes, geddes2, expected):
     assert pvc_sync.status({"geddes": geddes, "geddes2": geddes2})[0] == expected
 
 
+def row(pvc):
+    return {
+        "pvc": pvc,
+        "status": "missing",
+        "statusText": "",
+        "scannedAt": "t",
+        "geddes": None,
+        "geddes2": None,
+    }
+
+
+def test_only_volumes_on_both_clusters_are_walked(pvc_sync):
+    vol = {"capacity": 1 << 30}
+    inv = {
+        "geddes": {"claim-u1": dict(vol), "claim-u2": dict(vol)},
+        "geddes2": {"claim-u1": dict(vol)},
+    }
+    walked = {
+        (ctx, n) for ctx, n, _ in pvc_sync.walk_targets(inv, ["claim-u1", "claim-u2"])
+    }
+    assert walked == {("geddes", "claim-u1"), ("geddes2", "claim-u1")}
+
+
+def test_each_user_home_is_its_own_dashboard_row(pvc_sync):
+    out = pvc_sync.dashboard_rows(
+        {"rows": [row("claim-u1"), row("claim-u2")], "generatedAt": "t"}
+    )
+    assert [(r["pvc"], r["kind"]) for r in out] == [
+        ("claim-u1", "home"),
+        ("claim-u2", "home"),
+    ]
+
+
 def test_volumes_that_are_never_migrated_leave_the_dashboard(pvc_sync):
     name = sorted(pvc_sync.NOT_MIGRATED)[0]
     doc = {
@@ -184,7 +217,6 @@ def test_volumes_that_are_never_migrated_leave_the_dashboard(pvc_sync):
                 "geddes2": None,
             }
         ],
-        "userHomes": {"geddes": 0, "geddes2": 0},
         "generatedAt": "t",
     }
-    assert [r["pvc"] for r in pvc_sync.dashboard_rows(doc)] == ["User homes (claim-*)"]
+    assert pvc_sync.dashboard_rows(doc) == []
