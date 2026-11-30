@@ -20,6 +20,9 @@ spec:
       containers:
         - name: chown
           image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/busybox:1.38
+          securityContext:
+            capabilities:
+              add: [CHOWN]
           command:
             - chown
             - "1001"

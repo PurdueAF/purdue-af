@@ -23,6 +23,10 @@ spec:
       containers:
         - name: nginx
           image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/nginx:1.31.10-alpine
+          # nginx's root master chowns its cache, binds :80 and drops to the nginx user for workers.
+          securityContext:
+            capabilities:
+              add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
           ports:
             - containerPort: 80
           resources:

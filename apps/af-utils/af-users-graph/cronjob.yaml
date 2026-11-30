@@ -24,14 +24,14 @@ spec:
               value: "cms-af"
               effect: "NoSchedule"
           initContainers:
-            # The backups are readable by their owner alone.
+            # The backups are readable by their owner alone; the copy is opened up for the root updater, which may lack DAC_OVERRIDE.
             - name: copy-latest-backup
               image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.24
               securityContext:
                 runAsUser: 616617
               command: ["/bin/sh", "-ec"]
               args:
-                - cp "$(ls -t /depot/cms/purdue-af/backups/jupyterhub-*.sqlite | head -n 1)" /backups/
+                - install -m 0444 "$(ls -t /depot/cms/purdue-af/backups/jupyterhub-*.sqlite | head -n 1)" /backups/
               resources:
                 requests:
                   cpu: 100m
