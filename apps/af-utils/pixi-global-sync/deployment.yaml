@@ -56,6 +56,9 @@ spec:
           securityContext:
             # Writes /work/pixi: the share does not squash root.
             runAsUser: 0
+            # Root's tar extraction (juliapkg's Julia) restores owners, then modes.
+            capabilities:
+              add: [CHOWN, FOWNER]
           volumeMounts:
             - name: work
               mountPath: /work
