@@ -2,6 +2,7 @@
 what a volume's fingerprint is, staged metadata reads back as rsync wrote it,
 and the pods the orchestrator creates carry what Geddes2 admits."""
 
+import json
 import os
 import stat
 
@@ -268,3 +269,28 @@ def test_a_pvc_without_a_storage_class_is_not_cloned(migrate_pvc):
     static = {**HOME_PVC, "spec": {**HOME_PVC["spec"], "storageClassName": ""}}
     with pytest.raises(ValueError):
         migrate_pvc.target_pvc(static)
+
+
+def test_an_empty_copy_of_a_volume_with_data_is_red(pvc_sync):
+    probed = {"scan": {"probe": True, "complete": False}}
+    empty = {"scan": {"complete": True, "files": 0, "dirs": 0, "hash": "e3b0"}}
+    assert pvc_sync.status({"geddes": probed, "geddes2": empty}) == (
+        "missing",
+        "Empty on Geddes2",
+    )
+
+
+def test_a_probe_walks_only_an_empty_volume(scan, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(scan, "PROBE", True)
+    monkeypatch.setattr(scan, "ROOT", str(tmp_path))
+    scan.main()
+    empty = json.loads(
+        capsys.readouterr().out.split("BEGIN-SCAN")[1].split("END-SCAN")[0]
+    )
+    assert empty["complete"] and empty["files"] == 0
+    (tmp_path / "f").write_text("x")
+    scan.main()
+    held = json.loads(
+        capsys.readouterr().out.split("BEGIN-SCAN")[1].split("END-SCAN")[0]
+    )
+    assert held["probe"] and not held["complete"]

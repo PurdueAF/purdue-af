@@ -26,6 +26,8 @@ FULL_BYTES = int(os.environ.get("FULL_BYTES", str(64 << 20)))
 SAMPLE_BYTES = 1 << 20
 DEADLINE_S = float(os.environ.get("DEADLINE_S", "900"))
 THREADS = int(os.environ.get("THREADS", "16"))
+# Only whether the volume holds anything: a full fingerprint when it is empty.
+PROBE = os.environ.get("PROBE") == "1"
 
 started = time.time()
 
@@ -98,6 +100,12 @@ def main() -> None:
     out = {"root": ROOT, "full_bytes": FULL_BYTES}
     vfs = os.statvfs(ROOT)
     out["used_bytes"] = (vfs.f_blocks - vfs.f_bfree) * vfs.f_frsize
+    if PROBE and os.listdir(ROOT):
+        out.update(probe=True, complete=False, seconds=round(time.time() - started, 1))
+        print("BEGIN-SCAN")
+        print(json.dumps(out))
+        print("END-SCAN", flush=True)
+        return
     records: list[str] = []
     top: dict[str, list[str]] = {}
     files = dirs = nbytes = unreadable = 0

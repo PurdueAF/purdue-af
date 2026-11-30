@@ -49,6 +49,7 @@ NOT_MIGRATED = {
     "sonic-study-data",
     "agentic-analysis",
 }
+EXCLUDE_NODES: list[str] = []
 TOO_LARGE = 1 << 40  # capacity at or above this is listed, not walked
 DEADLINE_S = 600
 
@@ -104,8 +105,10 @@ def inventory(ctx: str) -> dict[str, Any]:
     return out
 
 
-def pod_manifest(ctx: str, name: str, pvc: str, node: str | None) -> dict[str, Any]:
-    spec = {
+def pod_manifest(
+    ctx: str, name: str, pvc: str, node: str | None, probe: bool = False
+) -> dict[str, Any]:
+    spec: dict[str, Any] = {
         "restartPolicy": "Never",
         "terminationGracePeriodSeconds": 0,
         "tolerations": [
@@ -130,6 +133,7 @@ def pod_manifest(ctx: str, name: str, pvc: str, node: str | None) -> dict[str, A
                     {"name": "SCAN_PY", "value": (HERE / "scan.py").read_text()},
                     {"name": "SCAN_ROOT", "value": "/data"},
                     {"name": "DEADLINE_S", "value": str(DEADLINE_S)},
+                    {"name": "PROBE", "value": "1" if probe else "0"},
                 ],
                 # Geddes keeps root's default DAC_OVERRIDE; Geddes2 admission strips it.
                 "securityContext": {"runAsUser": 0, "allowPrivilegeEscalation": False},
@@ -153,6 +157,24 @@ def pod_manifest(ctx: str, name: str, pvc: str, node: str | None) -> dict[str, A
         spec["nodeName"] = node
     else:
         spec["nodeSelector"] = {"cms-af-prod": "true"}
+        if EXCLUDE_NODES:
+            spec["affinity"] = {
+                "nodeAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [
+                            {
+                                "matchExpressions": [
+                                    {
+                                        "key": "kubernetes.io/hostname",
+                                        "operator": "NotIn",
+                                        "values": EXCLUDE_NODES,
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
     return {
         "apiVersion": "v1",
         "kind": "Pod",
@@ -165,11 +187,17 @@ def pod_manifest(ctx: str, name: str, pvc: str, node: str | None) -> dict[str, A
     }
 
 
-def scan(ctx: str, pvc: str, info: dict[str, Any]) -> dict[str, Any]:
+def scan(
+    ctx: str, pvc: str, info: dict[str, Any], probe: bool = False
+) -> dict[str, Any]:
     name = f"pvc-sync-scan-{pvc[:36].rstrip('-')}-{secrets.token_hex(3)}"
     node = info["nodes"][0] if info["nodes"] else None
     kubectl(
-        ctx, "apply", "-f", "-", input_=json.dumps(pod_manifest(ctx, name, pvc, node))
+        ctx,
+        "apply",
+        "-f",
+        "-",
+        input_=json.dumps(pod_manifest(ctx, name, pvc, node, probe)),
     )
     try:
         end = time.time() + DEADLINE_S + 300
@@ -180,6 +208,19 @@ def scan(ctx: str, pvc: str, info: dict[str, Any]) -> dict[str, Any]:
             )
             if phase in ("Succeeded", "Failed"):
                 break
+            waiting = kubectl(
+                ctx,
+                "get",
+                "pod",
+                name,
+                "-o",
+                "jsonpath={.status.containerStatuses[0].state.waiting.reason} {.spec.nodeName}",
+                check=False,
+            )
+            if waiting.startswith(("ErrImagePull", "ImagePullBackOff")):
+                return {
+                    "error": f"cannot pull the image on node {waiting.split()[-1]}; use --exclude-node"
+                }
             time.sleep(5)
         logs = kubectl(ctx, "logs", name, check=False)
         if "BEGIN-SCAN" in logs:
@@ -208,6 +249,8 @@ def status(row: dict[str, Any]) -> tuple[str, str]:
     if not b:
         return "missing", "No PVC on Geddes2"
     sa, sb = a.get("scan") or {}, b.get("scan") or {}
+    if sa.get("probe") and empty_copy(b):
+        return "missing", "Empty on Geddes2"
     if not sa or not sb:
         return "unscanned", "Not scanned (too large)" if a.get("tooLarge") or b.get(
             "tooLarge"
@@ -290,12 +333,25 @@ def walk_targets(
     return jobs
 
 
+def empty_copy(info: dict[str, Any]) -> bool:
+    s = info.get("scan") or {}
+    return bool(s.get("complete")) and not s.get("files") and not s.get("dirs")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--out", default=str(OUT / "pvc-sync.json"))
     ap.add_argument("--merge", action="store_true", help="keep other rows from --out")
+    ap.add_argument(
+        "--exclude-node",
+        action="append",
+        default=[],
+        help="keep scan pods off this node",
+    )
+    ap.add_argument("--parallel", type=int, default=16, help="scan pods at a time")
     args = ap.parse_args()
+    EXCLUDE_NODES.extend(args.exclude_node)
 
     inv = {ctx: inventory(ctx) for ctx in CONTEXTS}
     names = sorted(set(inv["geddes"]) | set(inv["geddes2"]))
@@ -304,20 +360,30 @@ def main() -> None:
 
     jobs = walk_targets(inv, names)
 
-    with cf.ThreadPoolExecutor(8) as pool:
-        futs = {pool.submit(scan, *j): j for j in jobs}
-        for f in cf.as_completed(futs):
-            ctx, n, info = futs[f]
-            try:
-                info["scan"] = f.result()
-            except Exception as e:  # noqa: BLE001
-                info["scan"] = {"error": str(e)[-200:]}
-            s = info["scan"]
-            print(
-                f"{ctx:8} {n:32} {s.get('hash', s.get('error', ''))[:16]} "
-                f"files={s.get('files')} unreadable={s.get('unreadable')} {s.get('seconds')}s",
-                file=sys.stderr,
-            )
+    def run(batch: list[tuple[str, str, dict[str, Any], bool]]) -> None:
+        with cf.ThreadPoolExecutor(args.parallel) as pool:
+            futs = {pool.submit(scan, *j): j for j in batch}
+            for f in cf.as_completed(futs):
+                ctx, n, info, probe = futs[f]
+                try:
+                    info["scan"] = f.result()
+                except Exception as e:  # noqa: BLE001
+                    info["scan"] = {"error": str(e)[-200:]}
+                s = info["scan"]
+                what = (
+                    "probe"
+                    if s.get("probe")
+                    else s.get("hash", s.get("error", ""))[:16]
+                )
+                print(
+                    f"{ctx:8} {n:32} {what} files={s.get('files')} "
+                    f"unreadable={s.get('unreadable')} {s.get('seconds')}s",
+                    file=sys.stderr,
+                )
+
+    # Geddes2 first: a Geddes volume whose copy is empty is only probed, not walked.
+    run([(c, n, i, False) for c, n, i in jobs if c == "geddes2"])
+    run([(c, n, i, empty_copy(inv["geddes2"][n])) for c, n, i in jobs if c == "geddes"])
 
     rows = {}
     out_path = pathlib.Path(args.out)
