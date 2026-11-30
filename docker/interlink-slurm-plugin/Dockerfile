@@ -71,7 +71,7 @@ RUN set -euo pipefail \
 
 # Root cannot write /usr/lib64 or the shadow files without DAC_OVERRIDE; startup.sh retargets the link, and AF test pods submit as uid 616617.
 RUN ln -sfn /opt/purdue-af/slurm-active/plugins /usr/lib64/slurm \
- && useradd -u 616617 -m af-submitter
+ && useradd -l -u 616617 -m af-submitter
 
 COPY docker/interlink-slurm-plugin/startup.sh /etc/startup.sh
 
