@@ -18,6 +18,13 @@ object. Chart resources are all named `<nodeName>-*`. [`values.yaml`](values.yam
 holds what the nodes share, including the shadow template; each release reads
 it first, then its own `values.yaml`: maps merge, a list replaces.
 
+The chart sets no container security context, so each release's
+`postRenderers` adds it. The interLink API runs as root, like the virtual
+kubelet: the API creates `/var/run/interlink.sock` with mode 0755, and the
+kubelet must own it to connect where root lacks `DAC_OVERRIDE`. hammer's
+Slurm plugin is granted `CHOWN`, `SETUID` and `SETGID` for its `chown` and
+`su` at start.
+
 hammer's plugin runs the site Slurm sidecar image
 ([`docker/interlink-slurm-plugin/README.md`](../../docker/interlink-slurm-plugin/README.md));
 nrp's runs the site [interlink-kubernetes-plugin](https://github.com/interlink-hq/interlink-kubernetes-plugin)

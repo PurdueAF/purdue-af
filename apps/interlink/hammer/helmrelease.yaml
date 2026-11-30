@@ -18,6 +18,29 @@ spec:
   upgrade:
     remediation:
       retries: -1
+  postRenderers:
+    - kustomize:
+        patches:
+          # Socket ownership and capabilities: README.md.
+          - target:
+              kind: Deployment
+              name: interlink-hammer-node
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: interlink-hammer-node
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: interlink
+                        securityContext:
+                          runAsUser: 0
+                      - name: plugin
+                        securityContext:
+                          capabilities:
+                            add: [CHOWN, SETUID, SETGID]
   valuesFrom:
     - kind: ConfigMap
       name: interlink-hammer-config

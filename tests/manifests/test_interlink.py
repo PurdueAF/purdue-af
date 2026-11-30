@@ -771,15 +771,19 @@ STARTUP = REPO / "docker/interlink-slurm-plugin" / "startup.sh"
 
 def test_activation_points_the_compiled_in_plugin_dir_at_the_chosen_version():
     """ld.so.conf covers libslurm.so, but reaches neither the RPATH nor the
-    PluginDir lookup; only /usr/lib64/slurm itself satisfies those."""
+    PluginDir lookup; only /usr/lib64/slurm itself satisfies those. The image
+    links it to a directory root can write without DAC_OVERRIDE, and startup.sh
+    points that at the chosen version."""
     startup = STARTUP.read_text()
-    link = 'ln -sfn "${client_root}/usr/lib64/slurm" "${sys_plugin_dir}"'
+    active = re.search(r'^active_plugins="([^"]+)"', startup, re.M).group(1)
+    link = 'ln -sfn "${client_root}/usr/lib64/slurm" "${active_plugins}"'
     assert link in startup, "startup.sh must link the versioned plugin dir"
-    assert 'sys_plugin_dir="/usr/lib64/slurm"' in startup
+    dockerfile = (STARTUP.parent / "Dockerfile").read_text()
+    assert f"ln -sfn {active} /usr/lib64/slurm" in dockerfile
 
 
-def test_activation_refuses_to_shadow_a_real_system_plugin_dir():
-    """`ln -sfn` onto an existing directory silently creates the link *inside*
-    it, which would leave one client version loading another's plugins."""
+def test_activation_refuses_a_plugin_dir_the_image_did_not_link():
+    """A system Slurm RPM's real /usr/lib64/slurm would leave one client
+    version loading another's plugins."""
     startup = STARTUP.read_text()
-    assert '[ -e "${sys_plugin_dir}" ] && [ ! -L "${sys_plugin_dir}" ]' in startup
+    assert '[ "$(readlink /usr/lib64/slurm)" != "${active_plugins}" ]' in startup

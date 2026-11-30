@@ -67,31 +67,27 @@ if [ -d "${client_root}/usr/lib64" ]; then
 	ldconfig
 fi
 # Relocated binaries keep RPATH and PluginDir at /usr/lib64/slurm, which neither
-# ld.so.conf nor LD_LIBRARY_PATH overrides; only this link does.
-sys_plugin_dir="/usr/lib64/slurm"
-if [ -e "${sys_plugin_dir}" ] && [ ! -L "${sys_plugin_dir}" ]; then
-	echo "${sys_plugin_dir} is a real directory (system Slurm RPM?) — refusing to" >&2
-	echo "activate ${client_ver} over it; the versions would silently mix." >&2
+# ld.so.conf nor LD_LIBRARY_PATH overrides; the image links it to active_plugins.
+active_plugins="/opt/purdue-af/slurm-active/plugins"
+if [ "$(readlink /usr/lib64/slurm)" != "${active_plugins}" ]; then
+	echo "/usr/lib64/slurm does not link to ${active_plugins} — refusing to" >&2
+	echo "activate ${client_ver}; a system Slurm would silently mix in." >&2
 	exit 1
 fi
-ln -sfn "${client_root}/usr/lib64/slurm" "${sys_plugin_dir}"
+ln -sfn "${client_root}/usr/lib64/slurm" "${active_plugins}"
 
 mkdir -p /etc/slurm
 rm -rf /etc/slurm/*
 cp -a "${src}/." /etc/slurm/
 chown -R slurm:slurm /etc/slurm
 
-mkdir -p /etc/munge
 if [ ! -f /etc/secrets/munge/munge.key ]; then
 	echo "missing /etc/secrets/munge/munge.key — mount munge-key-${SLURM_CLUSTER}" >&2
 	exit 1
 fi
-cp /etc/secrets/munge/munge.key /etc/munge/munge.key
-chown munge:munge /etc/munge/munge.key
-chmod 400 /etc/munge/munge.key
+# /etc/munge is the munge user's 0700 directory, so that user writes the key.
+su -s /bin/sh munge -c 'umask 077; rm -f /etc/munge/munge.key; cat >/etc/munge/munge.key' </etc/secrets/munge/munge.key
 
 bash <<'SCRIPT'
-# UID used by AF test pods / interactive submitters (--uid=616617).
-id -u 616617 >/dev/null 2>&1 || useradd -u 616617 -m dkondra
 su -l munge -s /usr/sbin/munged &
 SCRIPT

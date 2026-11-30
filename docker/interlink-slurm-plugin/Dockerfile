@@ -69,6 +69,10 @@ RUN set -euo pipefail \
  && { test -n "$(find /opt/purdue-af/slurm-configs -mindepth 1 -maxdepth 1 -type d -print -quit)" \
       || { echo "no slurm/slurm-configs-* trees found in build context" >&2; exit 1; }; }
 
+# Root cannot write /usr/lib64 or the shadow files without DAC_OVERRIDE; startup.sh retargets the link, and AF test pods submit as uid 616617.
+RUN ln -sfn /opt/purdue-af/slurm-active/plugins /usr/lib64/slurm \
+ && useradd -u 616617 -m af-submitter
+
 COPY docker/interlink-slurm-plugin/startup.sh /etc/startup.sh
 
 RUN chmod 555 /etc/startup.sh
@@ -80,6 +84,7 @@ COPY --from=build-stage /app/bin/slurm-sidecar /sidecar/slurm-sidecar
 # The multi-cluster layout; munged needs the site key, so it stays down.
 RUN test -x /sidecar/slurm-sidecar \
  && test -x /etc/startup.sh \
+ && test "$(readlink /usr/lib64/slurm)" = /opt/purdue-af/slurm-active/plugins \
  && test -f /opt/purdue-af/slurm-configs/hammer/slurm.conf \
  && test -f /opt/purdue-af/slurm-clients/client-versions
 
