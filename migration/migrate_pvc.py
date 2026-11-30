@@ -121,19 +121,44 @@ CLUSTER_ANNOTATIONS = ("pv.kubernetes.io/", "volume.", "kubectl.kubernetes.io/")
 HUB_VALUES = HERE.parent / "apps" / "jupyterhub" / "jupyterhub" / "values.yaml"
 
 
-def home_capacity() -> str:
-    """singleuser.storage.capacity in the hub chart values: every user home's size."""
+GEDDES2_ROOT = HERE.parent / "flux" / "core-geddes2" / "flux-kustomization.yaml"
+
+
+def home_storage() -> dict[str, Any]:
+    """What the hub chart gives every user home on Geddes2: size, class, access modes."""
+    found: dict[str, Any] = {}
     for line in HUB_VALUES.read_text().splitlines():
-        if line.strip().startswith("capacity:"):
-            return line.split(":", 1)[1].strip()
-    raise RuntimeError(f"no storage capacity in {HUB_VALUES}")
+        key, _, value = line.strip().partition(":")
+        if (
+            key in ("capacity", "storageClass", "storageAccessModes")
+            and key not in found
+        ):
+            found[key] = value.strip()
+    if len(found) != 3:
+        raise RuntimeError(f"no home storage settings in {HUB_VALUES}")
+    cls = found["storageClass"]
+    if cls.startswith("${"):  # a Flux postBuild variable: Geddes2's value
+        var = cls.strip("${}").split(":=")[0]
+        for line in GEDDES2_ROOT.read_text().splitlines():
+            if line.strip().startswith(var + ":"):
+                cls = line.split(":", 1)[1].strip().strip('"')
+                break
+        else:
+            raise RuntimeError(f"{var} is not set in {GEDDES2_ROOT}")
+    return {
+        "capacity": found["capacity"],
+        "class": cls,
+        "accessModes": json.loads(found["storageAccessModes"]),
+    }
 
 
 def target_pvc(source: dict[str, Any]) -> dict[str, Any]:
     """The source PVC as a new, unbound PVC: what KubeSpawner on Geddes2 adopts for a home.
 
-    A user home gets the chart's home size, whatever size it grew to on Geddes."""
+    A user home gets the chart's home size, class and access modes, whatever it
+    grew to or was given on Geddes."""
     meta, spec = source["metadata"], source["spec"]
+    home = home_storage() if meta["name"].startswith("claim-") else None
     if not spec.get("storageClassName"):
         raise ValueError(
             f"{meta['name']} has no storage class to provision a copy from"
@@ -152,15 +177,15 @@ def target_pvc(source: dict[str, Any]) -> dict[str, Any]:
             },
         },
         "spec": {
-            "accessModes": spec["accessModes"],
+            "accessModes": home["accessModes"] if home else spec["accessModes"],
             "resources": {
                 "requests": {
-                    "storage": home_capacity()
-                    if meta["name"].startswith("claim-")
+                    "storage": home["capacity"]
+                    if home
                     else spec["resources"]["requests"]["storage"]
                 }
             },
-            "storageClassName": spec["storageClassName"],
+            "storageClassName": home["class"] if home else spec["storageClassName"],
             "volumeMode": spec.get("volumeMode", "Filesystem"),
         },
     }

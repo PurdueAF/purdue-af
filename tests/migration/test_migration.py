@@ -271,7 +271,23 @@ def test_a_grown_home_gets_the_charts_home_size(migrate_pvc):
         "spec": {**HOME_PVC["spec"], "resources": {"requests": {"storage": "26Gi"}}},
     }
     size = migrate_pvc.target_pvc(grown)["spec"]["resources"]["requests"]["storage"]
-    assert size == migrate_pvc.home_capacity() == "25Gi"
+    assert size == migrate_pvc.home_storage()["capacity"] == "25Gi"
+
+
+def test_a_single_node_home_gets_the_charts_class(migrate_pvc):
+    rwo = {
+        **HOME_PVC,
+        "spec": {
+            **HOME_PVC["spec"],
+            "storageClassName": "geddes-standard-singlenode",
+            "accessModes": ["ReadWriteOnce"],
+        },
+    }
+    spec = migrate_pvc.target_pvc(rwo)["spec"]
+    assert (spec["storageClassName"], spec["accessModes"]) == (
+        "geddes-standard-multinode",
+        ["ReadWriteMany"],
+    )
 
 
 def test_a_shared_volume_keeps_its_size(migrate_pvc):
