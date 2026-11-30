@@ -32,6 +32,9 @@ spec:
             # Starts empty; sync-global-env.py creates it (pixi needs it for PyPI locks).
             - name: TMPDIR
               value: /cache/tmp
+            # Root without DAC_READ_SEARCH cannot enter jovyan's 0700 image home to read pixi's config.
+            - name: HOME
+              value: /cache
           ports:
             - name: metrics
               containerPort: 9099
