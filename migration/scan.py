@@ -143,6 +143,8 @@ def main() -> None:
             for name, recs in top.items()
         },
         uid=os.getuid(),
+        root_uid=os.stat(ROOT).st_uid,
+        root_gid=os.stat(ROOT).st_gid,
     )
     print("BEGIN-SCAN")
     print(json.dumps(out))

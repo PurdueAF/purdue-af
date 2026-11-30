@@ -106,7 +106,12 @@ def inventory(ctx: str) -> dict[str, Any]:
 
 
 def pod_manifest(
-    ctx: str, name: str, pvc: str, node: str | None, probe: bool = False
+    ctx: str,
+    name: str,
+    pvc: str,
+    node: str | None,
+    probe: bool = False,
+    owner: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     spec: dict[str, Any] = {
         "restartPolicy": "Never",
@@ -136,7 +141,11 @@ def pod_manifest(
                     {"name": "PROBE", "value": "1" if probe else "0"},
                 ],
                 # Geddes keeps root's default DAC_OVERRIDE; Geddes2 admission strips it.
-                "securityContext": {"runAsUser": 0, "allowPrivilegeEscalation": False},
+                "securityContext": {
+                    "runAsUser": owner[0] if owner else 0,
+                    **({"runAsGroup": owner[1]} if owner else {}),
+                    "allowPrivilegeEscalation": False,
+                },
                 "resources": {
                     "requests": {"cpu": "250m", "memory": "256Mi"},
                     "limits": {"cpu": "2", "memory": "1Gi"},
@@ -188,7 +197,11 @@ def pod_manifest(
 
 
 def scan(
-    ctx: str, pvc: str, info: dict[str, Any], probe: bool = False
+    ctx: str,
+    pvc: str,
+    info: dict[str, Any],
+    probe: bool = False,
+    owner: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     name = f"pvc-sync-scan-{pvc[:36].rstrip('-')}-{secrets.token_hex(3)}"
     # Only a single-node volume in use must be read on its node.
@@ -202,7 +215,7 @@ def scan(
         "apply",
         "-f",
         "-",
-        input_=json.dumps(pod_manifest(ctx, name, pvc, node, probe)),
+        input_=json.dumps(pod_manifest(ctx, name, pvc, node, probe, owner)),
     )
     try:
         end = time.time() + DEADLINE_S + 300
@@ -365,11 +378,11 @@ def main() -> None:
 
     jobs = walk_targets(inv, names)
 
-    def run(batch: list[tuple[str, str, dict[str, Any], bool]]) -> None:
+    def run(batch: list[tuple[Any, ...]]) -> None:
         with cf.ThreadPoolExecutor(args.parallel) as pool:
             futs = {pool.submit(scan, *j): j for j in batch}
             for f in cf.as_completed(futs):
-                ctx, n, info, probe = futs[f]
+                ctx, n, info = futs[f][:3]
                 try:
                     info["scan"] = f.result()
                 except Exception as e:  # noqa: BLE001
@@ -388,6 +401,17 @@ def main() -> None:
 
     # Geddes2 first: a Geddes volume whose copy is empty is only probed, not walked.
     run([(c, n, i, False) for c, n, i in jobs if c == "geddes2"])
+    # Root on Geddes2 has no DAC_READ_SEARCH: files private to a volume's owner are
+    # read again as that owner, who can.
+    run(
+        [
+            (c, n, i, False, (i["scan"]["root_uid"], i["scan"]["root_gid"]))
+            for c, n, i in jobs
+            if c == "geddes2"
+            and (i.get("scan") or {}).get("unreadable")
+            and (i.get("scan") or {}).get("root_uid")
+        ]
+    )
     run([(c, n, i, empty_copy(inv["geddes2"][n])) for c, n, i in jobs if c == "geddes"])
 
     rows = {}
