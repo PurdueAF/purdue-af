@@ -118,8 +118,21 @@ def pvc_info(ctx: str, name: str) -> dict[str, Any] | None:
 CLUSTER_ANNOTATIONS = ("pv.kubernetes.io/", "volume.", "kubectl.kubernetes.io/")
 
 
+HUB_VALUES = HERE.parent / "apps" / "jupyterhub" / "jupyterhub" / "values.yaml"
+
+
+def home_capacity() -> str:
+    """singleuser.storage.capacity in the hub chart values: every user home's size."""
+    for line in HUB_VALUES.read_text().splitlines():
+        if line.strip().startswith("capacity:"):
+            return line.split(":", 1)[1].strip()
+    raise RuntimeError(f"no storage capacity in {HUB_VALUES}")
+
+
 def target_pvc(source: dict[str, Any]) -> dict[str, Any]:
-    """The source PVC as a new, unbound PVC: what KubeSpawner on Geddes2 adopts for a home."""
+    """The source PVC as a new, unbound PVC: what KubeSpawner on Geddes2 adopts for a home.
+
+    A user home gets the chart's home size, whatever size it grew to on Geddes."""
     meta, spec = source["metadata"], source["spec"]
     if not spec.get("storageClassName"):
         raise ValueError(
@@ -141,7 +154,11 @@ def target_pvc(source: dict[str, Any]) -> dict[str, Any]:
         "spec": {
             "accessModes": spec["accessModes"],
             "resources": {
-                "requests": {"storage": spec["resources"]["requests"]["storage"]}
+                "requests": {
+                    "storage": home_capacity()
+                    if meta["name"].startswith("claim-")
+                    else spec["resources"]["requests"]["storage"]
+                }
             },
             "storageClassName": spec["storageClassName"],
             "volumeMode": spec.get("volumeMode", "Filesystem"),

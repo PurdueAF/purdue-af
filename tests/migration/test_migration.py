@@ -265,6 +265,27 @@ def test_a_target_pvc_is_the_source_unbound(migrate_pvc):
     assert "status" not in t
 
 
+def test_a_grown_home_gets_the_charts_home_size(migrate_pvc):
+    grown = {
+        **HOME_PVC,
+        "spec": {**HOME_PVC["spec"], "resources": {"requests": {"storage": "26Gi"}}},
+    }
+    size = migrate_pvc.target_pvc(grown)["spec"]["resources"]["requests"]["storage"]
+    assert size == migrate_pvc.home_capacity() == "25Gi"
+
+
+def test_a_shared_volume_keeps_its_size(migrate_pvc):
+    vol = {
+        **HOME_PVC,
+        "metadata": {**HOME_PVC["metadata"], "name": "data"},
+        "spec": {**HOME_PVC["spec"], "resources": {"requests": {"storage": "26Gi"}}},
+    }
+    assert (
+        migrate_pvc.target_pvc(vol)["spec"]["resources"]["requests"]["storage"]
+        == "26Gi"
+    )
+
+
 def test_a_pvc_without_a_storage_class_is_not_cloned(migrate_pvc):
     static = {**HOME_PVC, "spec": {**HOME_PVC["spec"], "storageClassName": ""}}
     with pytest.raises(ValueError):
