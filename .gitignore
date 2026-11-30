@@ -11,3 +11,4 @@ coverage.xml
 .coverage
 pixi/*/.pixi/*
 *_PLAN.md
+migration/out/
