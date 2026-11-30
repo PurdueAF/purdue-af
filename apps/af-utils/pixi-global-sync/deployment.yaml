@@ -22,6 +22,8 @@ spec:
           # Rewritten with each AF image release by bump-af-version.py.
           image: geddes2-registry.rcac.purdue.edu/ghcr-proxy-cache/purdueaf/purdue-af:0.14.5
           command: ["python3", "/config/sync-global-env.py"]
+          # Off jovyan's 0700 image home: check-env's `python -c` imports put the working directory on sys.path.
+          workingDir: /cache
           env:
             # pixi/global requires __cuda and this pod has no GPU; match pixi/global/pixi.toml.
             - name: CONDA_OVERRIDE_CUDA
