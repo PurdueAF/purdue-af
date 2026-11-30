@@ -191,7 +191,12 @@ def scan(
     ctx: str, pvc: str, info: dict[str, Any], probe: bool = False
 ) -> dict[str, Any]:
     name = f"pvc-sync-scan-{pvc[:36].rstrip('-')}-{secrets.token_hex(3)}"
-    node = info["nodes"][0] if info["nodes"] else None
+    # Only a single-node volume in use must be read on its node.
+    node = (
+        info["nodes"][0]
+        if info["nodes"] and info["accessMode"] == "ReadWriteOnce"
+        else None
+    )
     kubectl(
         ctx,
         "apply",
