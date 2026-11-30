@@ -5,6 +5,7 @@
     migrate_pvc.py NAME --execute          # copy into staging + verify (repeatable, online)
     migrate_pvc.py NAME --execute --commit # copy + verify + swap staging into place
     migrate_pvc.py NAME --abort            # drop staging, restore the target volume root
+    add --create-target to create a missing Geddes2 PVC as a copy of the source's
 
 Data moves from a read-only rsync daemon on Geddes (behind a private-pool
 LoadBalancer, password per run) to WORKERS rsync pods on Geddes2 writing a
@@ -111,6 +112,60 @@ def pvc_info(ctx: str, name: str) -> dict[str, Any] | None:
         "capacity": pvc["status"].get("capacity", {}).get("storage"),
         "mounters": mounters,
     }
+
+
+# Set by the cluster that bound or provisioned the source volume, not by its owner.
+CLUSTER_ANNOTATIONS = ("pv.kubernetes.io/", "volume.", "kubectl.kubernetes.io/")
+
+
+def target_pvc(source: dict[str, Any]) -> dict[str, Any]:
+    """The source PVC as a new, unbound PVC: what KubeSpawner on Geddes2 adopts for a home."""
+    meta, spec = source["metadata"], source["spec"]
+    if not spec.get("storageClassName"):
+        raise ValueError(
+            f"{meta['name']} has no storage class to provision a copy from"
+        )
+    return {
+        "apiVersion": "v1",
+        "kind": "PersistentVolumeClaim",
+        "metadata": {
+            "name": meta["name"],
+            "namespace": NS,
+            "labels": dict(meta.get("labels") or {}),
+            "annotations": {
+                k: v
+                for k, v in (meta.get("annotations") or {}).items()
+                if not k.startswith(CLUSTER_ANNOTATIONS)
+            },
+        },
+        "spec": {
+            "accessModes": spec["accessModes"],
+            "resources": {
+                "requests": {"storage": spec["resources"]["requests"]["storage"]}
+            },
+            "storageClassName": spec["storageClassName"],
+            "volumeMode": spec.get("volumeMode", "Filesystem"),
+        },
+    }
+
+
+def create_target(name: str) -> dict[str, Any]:
+    """Create the target PVC from the source's; → its pvc_info once it exists."""
+    kubectl(
+        DST_CTX,
+        "create",
+        "-f",
+        "-",
+        input_=json.dumps(target_pvc(get_json(SRC_CTX, "pvc", name))),
+    )
+    for _ in range(24):
+        info = pvc_info(DST_CTX, name)
+        if info and info["phase"] == "Bound":
+            return info
+        time.sleep(5)
+    if info is None:
+        raise RuntimeError(f"{name} was created on Geddes2 but cannot be read back")
+    return info  # Pending: a WaitForFirstConsumer class binds when the first run pod mounts it
 
 
 def pin_node(info: dict[str, Any]) -> str | None:
@@ -365,6 +420,11 @@ def main() -> None:
         help="keep the run's pods off this node",
     )
     ap.add_argument(
+        "--create-target",
+        action="store_true",
+        help="create a missing Geddes2 PVC as a copy of the source's (a user home before its first Geddes2 spawn)",
+    )
+    ap.add_argument(
         "--allow-writers",
         action="store_true",
         help="proceed with read-write mounters on either side",
@@ -374,13 +434,26 @@ def main() -> None:
 
     maybe_src, maybe_dst = pvc_info(SRC_CTX, a.pvc), pvc_info(DST_CTX, a.pvc)
     print(f"PVC {a.pvc}")
-    for label, maybe in (
-        ("Geddes  (source)", maybe_src),
-        ("Geddes2 (target)", maybe_dst),
-    ):
-        if not maybe:
-            sys.exit(f"  {label}: no such PVC")
-    assert maybe_src and maybe_dst
+    if not maybe_src:
+        sys.exit("  Geddes  (source): no such PVC")
+    created = False
+    if not maybe_dst:
+        if not a.create_target or a.abort:
+            sys.exit(
+                "  Geddes2 (target): no such PVC (--create-target creates it from the source's)"
+            )
+        if not (a.execute or a.abort):
+            planned = target_pvc(get_json(SRC_CTX, "pvc", a.pvc))
+            print(
+                f"  Geddes2 (target): none; --execute creates it as {planned['spec']['storageClassName']}, "
+                f"{planned['spec']['accessModes'][0]}, {planned['spec']['resources']['requests']['storage']}, "
+                f"labels {planned['metadata']['labels']}"
+            )
+            print("plan only; add --execute to run")
+            return
+        maybe_dst = create_target(a.pvc)
+        created = True
+        print(f"  Geddes2 (target): created from the source PVC ({maybe_dst['phase']})")
     src, dst = maybe_src, maybe_dst
     for label, info in (("Geddes  (source)", src), ("Geddes2 (target)", dst)):
         writers = [m["pod"] for m in info["mounters"] if not m["readOnly"]]
@@ -388,7 +461,9 @@ def main() -> None:
             f"  {label}: {info['phase']}, {info['class']}, {info['mode']}, {info['capacity']}; "
             f"read-write mounters: {', '.join(writers) or 'none'}"
         )
-        if info["phase"] != "Bound":
+        if info["phase"] != "Bound" and not (
+            created and info is dst and info["phase"] == "Pending"
+        ):
             sys.exit(f"  {label} is not Bound")
     src_node, dst_node = pin_node(src), pin_node(dst)
     if a.source_replicas > 1 and src_node:

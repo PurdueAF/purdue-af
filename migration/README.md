@@ -46,6 +46,21 @@ what it replaced and gives the volume root the source root's owner and mode.
 Geddes2 admits `CHOWN` and `FOWNER` for the worker pods and refuses
 `DAC_OVERRIDE`; nothing here needs it.
 
+## Moving a user home
+
+The hub on Geddes2 spawns a user's session on the PVC its spawner state names
+(`claim-<username>`, carried over in the restored hub database). When that PVC
+already exists, the spawner uses it as it is, so a home moves before the user's
+first Geddes2 spawn:
+
+```bash
+python3 migration/migrate_pvc.py claim-NAME --execute --create-target   # create, copy, verify
+python3 migration/migrate_pvc.py claim-NAME --execute --commit          # with no session on either cluster
+```
+
+`--create-target` copies the source PVC's labels, annotations, storage class,
+size and access modes, leaving out what Geddes set when it bound the volume.
+
 ## Tuning
 
 | Option | Effect |
@@ -54,6 +69,7 @@ Geddes2 admits `CHOWN` and `FOWNER` for the worker pods and refuses
 | `--workers N` | Copy and fingerprint pods on each cluster (1 for a single-node volume in use) |
 | `--source-replicas N` | rsync daemon pods; a ReadWriteMany source only |
 | `--verify meta` | Fingerprint size and modification time, not contents; rsync checksums each file in transit |
+| `--create-target` | Creates a missing Geddes2 PVC as a copy of the source's |
 | `--exclude-node NODE` | Keeps the run's pods off a node, such as one that cannot pull the image |
 
 ## Checking which volumes match

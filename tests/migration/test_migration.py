@@ -220,3 +220,51 @@ def test_volumes_that_are_never_migrated_leave_the_dashboard(pvc_sync):
         "generatedAt": "t",
     }
     assert pvc_sync.dashboard_rows(doc) == []
+
+
+HOME_PVC = {
+    "metadata": {
+        "name": "claim-u1",
+        "namespace": "cms",
+        "uid": "abc",
+        "resourceVersion": "1",
+        "labels": {"component": "singleuser-storage", "hub.jupyter.org/username": "u1"},
+        "annotations": {
+            "hub.jupyter.org/username": "u1",
+            "pv.kubernetes.io/bind-completed": "yes",
+            "volume.beta.kubernetes.io/storage-provisioner": "rook-ceph.cephfs.csi.ceph.com",
+            "volume.beta.kubernetes.io/storage-class": "geddes-standard-multinode",
+        },
+    },
+    "spec": {
+        "accessModes": ["ReadWriteMany"],
+        "resources": {"requests": {"storage": "25Gi"}},
+        "storageClassName": "geddes-standard-multinode",
+        "volumeMode": "Filesystem",
+        "volumeName": "pvc-123",
+    },
+    "status": {"phase": "Bound"},
+}
+
+
+def test_a_target_pvc_is_the_source_unbound(migrate_pvc):
+    t = migrate_pvc.target_pvc(HOME_PVC)
+    assert t["metadata"] == {
+        "name": "claim-u1",
+        "namespace": "cms",
+        "labels": HOME_PVC["metadata"]["labels"],
+        "annotations": {"hub.jupyter.org/username": "u1"},
+    }
+    assert t["spec"] == {
+        "accessModes": ["ReadWriteMany"],
+        "resources": {"requests": {"storage": "25Gi"}},
+        "storageClassName": "geddes-standard-multinode",
+        "volumeMode": "Filesystem",
+    }
+    assert "status" not in t
+
+
+def test_a_pvc_without_a_storage_class_is_not_cloned(migrate_pvc):
+    static = {**HOME_PVC, "spec": {**HOME_PVC["spec"], "storageClassName": ""}}
+    with pytest.raises(ValueError):
+        migrate_pvc.target_pvc(static)
