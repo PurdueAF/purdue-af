@@ -1,0 +1,190 @@
+"""Tests for migration/: the migration agent and the sync scanner agree on
+what a volume's fingerprint is, staged metadata reads back as rsync wrote it,
+and the pods the orchestrator creates carry what Geddes2 admits."""
+
+import os
+import stat
+
+import pytest
+from common import REPO, load_script
+
+MIGRATION = REPO / "migration"
+linux_only = pytest.mark.skipif(
+    not hasattr(os, "setxattr"), reason="extended attributes are Linux-only"
+)
+
+
+@pytest.fixture()
+def agent():
+    return load_script(MIGRATION / "agent.py", "migration_agent")
+
+
+@pytest.fixture()
+def scan():
+    return load_script(MIGRATION / "scan.py", "migration_scan")
+
+
+@pytest.fixture()
+def migrate_pvc():
+    return load_script(MIGRATION / "migrate_pvc.py", "migrate_pvc")
+
+
+@pytest.fixture()
+def pvc_sync():
+    return load_script(MIGRATION / "pvc_sync.py", "pvc_sync")
+
+
+@pytest.fixture()
+def tree(tmp_path):
+    root = tmp_path / "vol"
+    (root / "users" / "a" / "private").mkdir(parents=True)
+    (root / "users" / "a" / "notes").write_text("n")
+    (root / "users" / "a" / "private" / "secret").write_text("s")
+    (root / "users" / "a" / "private" / "secret").chmod(0o600)
+    (root / "README").write_text("r")
+    (root / "users" / "link").symlink_to("a/notes")
+    big = root / "users" / "a" / "big"
+    big.write_bytes(os.urandom(1024) * 1024 * 3)
+    return root
+
+
+def scan_hash(scan, root):
+    scan.ROOT = str(root)
+    records = sorted(rec for _, rec, _, _ in map(scan.record, scan.walk()))
+    return scan.hashlib.sha256(
+        b"".join(r.encode() + b"\n" for r in records)
+    ).hexdigest()
+
+
+def test_the_agent_and_the_scanner_fingerprint_a_tree_alike(agent, scan, tree):
+    records, _ = agent.walk(str(tree), "", set(), False)
+    assert agent.digest(records) == scan_hash(scan, tree)
+
+
+def test_sampled_large_files_agree_too(agent, scan, tree):
+    agent.FULL_BYTES = scan.FULL_BYTES = 1 << 20
+    records, _ = agent.walk(str(tree), "", set(), False)
+    assert any("\0s:" in r for r in records)
+    assert agent.digest(records) == scan_hash(scan, tree)
+
+
+def test_shards_and_skeleton_cover_every_entry_once(agent, tree):
+    whole, _ = agent.walk(str(tree), "", set(), False)
+    skeleton, _ = agent.walk(str(tree), "", {"users/a"}, False)
+    shard, _ = agent.walk(str(tree), "users/a", set(), False)
+    assert sorted(skeleton + shard) == sorted(whole)
+
+
+def test_an_owner_or_mode_change_changes_the_fingerprint(agent, tree):
+    before = agent.digest(agent.walk(str(tree), "", set(), False)[0])
+    (tree / "README").chmod(0o640)
+    assert agent.digest(agent.walk(str(tree), "", set(), False)[0]) != before
+
+
+@linux_only
+def test_staged_metadata_reads_back_as_rsync_wrote_it(agent, tmp_path):
+    staged = tmp_path / "f"
+    staged.write_text("x")
+    try:
+        os.setxattr(staged, agent.XATTR, b"100640 0,0 1001:100")
+    except OSError:
+        pytest.skip("this filesystem refuses user extended attributes")
+    assert agent.fake_meta(str(staged)) == (stat.S_IFREG | 0o640, 1001, 100)
+
+
+@linux_only
+def test_an_entry_rsync_stored_nothing_for_reads_its_real_metadata(agent, tmp_path):
+    plain = tmp_path / "f"
+    plain.write_text("x")
+    st = plain.lstat()
+    assert agent.fake_meta(str(plain)) == (st.st_mode, st.st_uid, st.st_gid)
+
+
+def test_target_pods_ask_only_for_capabilities_geddes2_admits(migrate_pvc):
+    spec = migrate_pvc.pod_spec(
+        "r", "copy", "v", "/dst", False, None, [], caps=["CHOWN", "FOWNER"]
+    )
+    added = set(spec["containers"][0]["securityContext"]["capabilities"]["add"])
+    assert added <= {
+        "CHOWN",
+        "FOWNER",
+        "SETUID",
+        "SETGID",
+        "NET_BIND_SERVICE",
+        "KILL",
+        "SYS_CHROOT",
+    }
+
+
+def test_a_single_node_volume_in_use_is_read_on_its_node(migrate_pvc):
+    info = {
+        "mode": "ReadWriteOnce",
+        "mounters": [{"node": "n1", "pod": "p", "readOnly": False}],
+    }
+    spec = migrate_pvc.pod_spec(
+        "r", "copy", "v", "/dst", False, migrate_pvc.pin_node(info), []
+    )
+    assert spec["nodeName"] == "n1"
+    assert (
+        migrate_pvc.pin_node({"mode": "ReadWriteMany", "mounters": info["mounters"]})
+        is None
+    )
+
+
+def test_excluded_nodes_are_kept_out(migrate_pvc):
+    migrate_pvc.EXCLUDE_NODES[:] = ["bad"]
+    spec = migrate_pvc.pod_spec("r", "copy", "v", "/dst", False, None, [])
+    term = spec["affinity"]["nodeAffinity"][
+        "requiredDuringSchedulingIgnoredDuringExecution"
+    ]["nodeSelectorTerms"][0]
+    assert term["matchExpressions"] == [
+        {"key": "kubernetes.io/hostname", "operator": "NotIn", "values": ["bad"]}
+    ]
+
+
+def test_parallel_jobs_are_indexed(migrate_pvc):
+    assert migrate_pvc.job("r", "copy", {}, 4)["spec"]["completionMode"] == "Indexed"
+    assert "completionMode" not in migrate_pvc.job("r", "commit", {})["spec"]
+
+
+def side(hash_, unreadable=0, files=1):
+    return {
+        "scan": {
+            "hash": hash_,
+            "complete": True,
+            "unreadable": unreadable,
+            "files": files,
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("geddes", "geddes2", "expected"),
+    [
+        (side("a"), side("a"), "synced"),
+        (side("a"), side("b"), "differs"),
+        (side("a"), None, "missing"),
+        (side("a", unreadable=1), side("a", unreadable=1), "unverified"),
+    ],
+)
+def test_sync_status(pvc_sync, geddes, geddes2, expected):
+    assert pvc_sync.status({"geddes": geddes, "geddes2": geddes2})[0] == expected
+
+
+def test_volumes_that_are_never_migrated_leave_the_dashboard(pvc_sync):
+    name = sorted(pvc_sync.NOT_MIGRATED)[0]
+    doc = {
+        "rows": [
+            {
+                "pvc": name,
+                "status": "differs",
+                "statusText": "",
+                "scannedAt": "t",
+                "geddes": None,
+                "geddes2": None,
+            }
+        ],
+        "userHomes": {"geddes": 0, "geddes2": 0},
+        "generatedAt": "t",
+    }
+    assert [r["pvc"] for r in pvc_sync.dashboard_rows(doc)] == ["User homes (claim-*)"]

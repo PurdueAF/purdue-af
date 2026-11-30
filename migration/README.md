@@ -1,0 +1,73 @@
+# Geddes → Geddes2 volume migration
+
+Commands run from a checkout, with kube contexts `geddes` and `geddes2`, that
+copy `cms` PVCs from Geddes to Geddes2 and show which volumes already match.
+Nothing here is deployed by Flux. Each run creates short-lived objects labelled
+`app=pvc-migrate` (or pods named `pvc-sync-scan-*`) and deletes them when it ends.
+
+| File | What it is |
+| --- | --- |
+| `migrate_pvc.py` | Copies one PVC: preflight, copy, verify, commit, cleanup |
+| `agent.py` | The in-pod half of `migrate_pvc.py`, one role per pod |
+| `pvc_sync.py` | Fingerprints every PVC on both clusters; writes `out/pvc-sync.json` and `out/rows.json` |
+| `scan.py` | The in-pod fingerprint `pvc_sync.py` runs |
+| `localtest.sh` | `agent.py` end to end in Docker, the target limited to Geddes2's capabilities |
+
+`out/` holds run results and the migration ledger (`out/migrations.jsonl`); git
+ignores it.
+
+## Migrating a volume
+
+```bash
+python3 migration/migrate_pvc.py NAME                              # plan only
+python3 migration/migrate_pvc.py NAME --execute                    # copy + verify into staging
+python3 migration/migrate_pvc.py NAME --execute --commit           # ... then put it in place
+python3 migration/migrate_pvc.py NAME --abort                      # drop staging
+```
+
+A run serves the Geddes volume read-only from an rsync daemon behind a
+LoadBalancer in the private pool, with a password generated for that run. On
+Geddes2, worker pods pull it into `.pvc-migrate/staging` on the target volume
+with `rsync --fake-super`. Every staged entry stays owned by root, and its real
+owner, group and mode are kept in the `user.rsync.%stat` extended attribute. A
+staging pass can rerun any number of times, while the volume is in use, and
+copies only what changed.
+
+Verify computes a fingerprint of every shard on both clusters, from contents,
+owners and modes. A run that finds a differing shard stops before commit; the
+next `--execute` recopies it.
+
+`--commit` needs the volume's writers stopped on both clusters, or
+`--allow-writers`. It then applies the real owners and modes, deepest entries
+first. Under a journal that rolls back on any error, it moves the target's
+existing top-level entries aside and the staged ones into place. Last, it deletes
+what it replaced and gives the volume root the source root's owner and mode.
+
+Geddes2 admits `CHOWN` and `FOWNER` for the worker pods and refuses
+`DAC_OVERRIDE`; nothing here needs it.
+
+## Tuning
+
+| Option | Effect |
+| --- | --- |
+| `--shard-depth N` | Directories at depth N are the units of work: `2` makes each `users/<name>` of `af-shared-storage` one shard |
+| `--workers N` | Copy and fingerprint pods on each cluster (1 for a single-node volume in use) |
+| `--source-replicas N` | rsync daemon pods; a ReadWriteMany source only |
+| `--verify meta` | Fingerprint size and modification time, not contents; rsync checksums each file in transit |
+| `--exclude-node NODE` | Keeps the run's pods off a node, such as one that cannot pull the image |
+
+## Checking which volumes match
+
+```bash
+python3 migration/pvc_sync.py                                  # every volume
+python3 migration/pvc_sync.py --only NAME --merge               # one volume, keep the other rows
+```
+
+`NOT_MIGRATED` in `pvc_sync.py` lists the volumes that are never copied.
+Volumes of 1 TiB or more, and per-user home volumes, are listed but not walked.
+
+## Testing
+
+```bash
+migration/localtest.sh
+```
