@@ -31,7 +31,8 @@ DST = "/dst"
 WORK = os.path.join(DST, ".pvc-migrate")
 STAGE = os.path.join(WORK, "staging")
 OLD = os.path.join(WORK, "old")
-JOURNAL = os.path.join(WORK, "journal.json")
+# An xattr on WORK: after commit rewrites a large tree's metadata, CephFS refuses file writes (EDQUOT).
+JOURNAL = "user.pvc-migrate.journal"
 XATTR = "user.rsync.%stat"
 FULL_BYTES = 64 << 20
 SAMPLE = 1 << 20
@@ -316,12 +317,16 @@ def take_ownership(path: str) -> None:
 
 
 def save_journal(j: dict[str, Any]) -> None:
-    tmp = JOURNAL + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(j, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, JOURNAL)
+    os.setxattr(WORK, JOURNAL, json.dumps(j).encode())  # type: ignore[attr-defined,unused-ignore]  # Linux-only
+
+
+def load_journal() -> dict[str, Any] | None:
+    try:
+        raw = os.getxattr(WORK, JOURNAL)  # type: ignore[attr-defined,unused-ignore]  # Linux-only
+    except OSError:
+        return None
+    journal: dict[str, Any] = json.loads(raw)
+    return journal
 
 
 def rollback(j: dict[str, Any]) -> None:
@@ -332,13 +337,13 @@ def rollback(j: dict[str, Any]) -> None:
         if meta:
             os.lchown(os.path.join(DST, name), meta[0], meta[1])
             os.chmod(os.path.join(DST, name), meta[2])
-    os.remove(JOURNAL)
+    os.removexattr(WORK, JOURNAL)  # type: ignore[attr-defined,unused-ignore]  # Linux-only
 
 
 def abort() -> None:
     """Drop staging and restore the volume root; the volume's own data is untouched."""
-    if os.path.exists(JOURNAL):
-        rollback(json.load(open(JOURNAL)))
+    if (j := load_journal()) is not None:
+        rollback(j)
     meta_file = os.path.join(WORK, "root-meta.json")
     st = os.lstat(DST)
     meta = (
@@ -359,8 +364,8 @@ def abort() -> None:
 
 def commit() -> None:
     t = time.time()
-    if os.path.exists(JOURNAL):
-        rollback(json.load(open(JOURNAL)))
+    if (pending := load_journal()) is not None:
+        rollback(pending)
         raise RuntimeError(
             "an interrupted commit was rolled back; run the commit again"
         )
@@ -409,7 +414,7 @@ def commit() -> None:
         apply_meta(os.path.join(DST, name))
         applied += 1
     mode, uid, gid = fake_meta(STAGE)
-    os.remove(JOURNAL)
+    os.removexattr(WORK, JOURNAL)  # type: ignore[attr-defined,unused-ignore]  # Linux-only
     replaced = len(j["moved_old"])
     take_ownership(OLD)
     shutil.rmtree(WORK)
