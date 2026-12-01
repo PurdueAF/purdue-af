@@ -25,7 +25,7 @@ spec:
       jupyterhub_logout_redirect_url: "https://cmsdev.geddes.rcac.purdue.edu/hub"
       jupyterhub_oauth_callback_url: "https://cmsdev.geddes.rcac.purdue.edu/hub/oauth_callback"
       jupyterhub_host: "cmsdev.geddes.rcac.purdue.edu"
-      af_shared_storage_size: "200Gi"
+      af_shared_storage_size: "15Ti"
       multinode_storage_class: "geddes-standard-multinode"
       singlenode_storage_class: "geddes-standard-singlenode"
       x509_secret_name: "af-x509-proxy"
