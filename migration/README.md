@@ -43,8 +43,9 @@ first. Under a journal that rolls back on any error, it moves the target's
 existing top-level entries aside and the staged ones into place. Last, it deletes
 what it replaced and gives the volume root the source root's owner and mode.
 
-Geddes2 admits `CHOWN` and `FOWNER` for the worker pods and refuses
-`DAC_OVERRIDE`; nothing here needs it.
+The Geddes2 pods ask for `CHOWN`, `FOWNER` and `FSETID`, which Geddes2 admits;
+`FSETID` keeps a setgid bit on a group root is not in. Nothing here needs
+`DAC_OVERRIDE`, which Geddes2 refuses.
 
 ## Moving a user home
 

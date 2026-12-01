@@ -32,6 +32,7 @@ from typing import Any
 HERE = pathlib.Path(__file__).parent
 NS = "cms"
 SRC_CTX, DST_CTX = "geddes", "geddes2"
+DST_CAPS = ["CHOWN", "FOWNER", "FSETID"]
 IMAGE = "geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.24"
 LB_POOL = "geddes-private-pool"
 LEDGER = HERE / "out" / "migrations.jsonl"
@@ -568,7 +569,7 @@ def main() -> None:
                                 False,
                                 dst_node,
                                 common_env,
-                                caps=["CHOWN", "FOWNER"],
+                                caps=DST_CAPS,
                             ),
                         ),
                     )
@@ -734,7 +735,7 @@ def main() -> None:
                 },
             },
         ]
-        dcaps = ["CHOWN", "FOWNER"]
+        dcaps = DST_CAPS
 
         def dst_job(role: str, completions: int = 1) -> tuple[str, dict[str, Any]]:
             return (

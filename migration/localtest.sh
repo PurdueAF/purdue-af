@@ -1,7 +1,7 @@
 #!/bin/bash
 # End-to-end run of agent.py in Docker: a full-capability source (as on Geddes)
-# and a receiver limited to CHOWN and FOWNER (as on Geddes2), over a tree with
-# several owners, private and read-only directories, links and a large file.
+# and a receiver limited to CHOWN, FOWNER and FSETID (as on Geddes2), over a tree with
+# several owners, private, read-only and setgid directories, links and a large file.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -25,13 +25,14 @@ docker volume create "$net-src" >/dev/null
 docker volume create "$net-dst" >/dev/null
 
 docker run --rm -v "$net-src:/src" pvcmig-test sh -ec '
-mkdir -p /src/users/alice/private /src/users/bob/sub /src/pixi/global /src/projects/ro
+mkdir -p /src/users/alice/private /src/users/alice/kernel /src/users/bob/sub /src/pixi/global /src/projects/ro /src/shared
 echo a >/src/users/alice/notes; echo s >/src/users/alice/private/secret; echo b >/src/users/bob/sub/data
 ln -s ../../pixi/global /src/users/bob/link; ln /src/users/bob/sub/data /src/users/bob/hard
 dd if=/dev/urandom of=/src/pixi/global/big bs=1M count=70 status=none; echo top >/src/README
 echo r >/src/projects/ro/file; chmod 555 /src/projects/ro
 chown -R 1001:100 /src/users/alice; chown -R 1002:100 /src/users/bob; chown -h 1002:100 /src/users/bob/link
 chmod 700 /src/users/alice/private; chmod 600 /src/users/alice/private/secret; chmod 750 /src/users/bob
+chgrp 772 /src/users/alice/kernel; chmod 6775 /src/users/alice/kernel; chown 1003:773 /src/shared; chmod 2775 /src/shared
 chown 1007:1007 /src'
 # The target already holds data owned by someone else, under a root root cannot write.
 docker run --rm -v "$net-dst:/dst" pvcmig-test sh -ec '
@@ -51,7 +52,7 @@ python3 -c 'import json,sys; json.dump(json.load(open(sys.argv[1]))["shards"], o
 docker exec "$srv" mkdir -p /plan
 docker cp "$tmp/shards.json" "$srv:/plan/shards.json" >/dev/null
 
-dest=(docker run --rm --network "$net" --cap-drop ALL --cap-add CHOWN --cap-add FOWNER
+dest=(docker run --rm --network "$net" --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --cap-add FSETID
 	-v "$net-dst:/dst" -v "$here/agent.py:/agent.py:ro" -v "$tmp/shards.json:/plan/shards.json:ro"
 	-e SHARD_DEPTH=2 -e WORKERS=2 -e SOURCE_ADDR="$srv" -e RSYNC_PASSWORD=testpw)
 check() { python3 -c 'import json,sys; d=json.loads(sys.argv[2]); sys.exit(f"{sys.argv[1]}: {d}" if "error" in d else 0)' "$1" "$2"; }
@@ -76,7 +77,7 @@ b=$(fp "$net-dst")
 python3 -c 'import json,sys; a,b=(json.loads(x) for x in sys.argv[1:]); sys.exit(0 if a["hash"]==b["hash"] and a["files"]==8 else f"source {a} vs target {b}")' "$a" "$b"
 root=$(docker run --rm -v "$net-dst:/dst" pvcmig-test sh -c 'stat -c "%u:%g %a" /dst; ls -A /dst | tr "\n" " "')
 [ "$root" = "1007:1007 755
-README pixi projects users " ] || {
+README pixi projects shared users " ] || {
 	echo "unexpected target root: $root" >&2
 	exit 1
 }

@@ -103,12 +103,13 @@ def test_an_entry_rsync_stored_nothing_for_reads_its_real_metadata(agent, tmp_pa
 
 def test_target_pods_ask_only_for_capabilities_geddes2_admits(migrate_pvc):
     spec = migrate_pvc.pod_spec(
-        "r", "copy", "v", "/dst", False, None, [], caps=["CHOWN", "FOWNER"]
+        "r", "copy", "v", "/dst", False, None, [], caps=migrate_pvc.DST_CAPS
     )
     added = set(spec["containers"][0]["securityContext"]["capabilities"]["add"])
     assert added <= {
         "CHOWN",
         "FOWNER",
+        "FSETID",
         "SETUID",
         "SETGID",
         "NET_BIND_SERVICE",
