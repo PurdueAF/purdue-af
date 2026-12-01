@@ -18,6 +18,7 @@ import os
 import stat
 import sys
 import time
+from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
@@ -46,6 +47,9 @@ def content_key(path: str, st: os.stat_result) -> str:
     return "s:" + h.hexdigest()
 
 
+blocked: list[tuple[int, int]] = []  # owners of what could not be read
+
+
 def walk() -> Iterator[tuple[str, os.stat_result | None, str | None]]:
     stack = [""]
     while stack:
@@ -56,6 +60,8 @@ def walk() -> Iterator[tuple[str, os.stat_result | None, str | None]]:
             with os.scandir(os.path.join(ROOT, rel)) as it:
                 entries = list(it)
         except OSError as err:
+            st = os.lstat(os.path.join(ROOT, rel))
+            blocked.append((st.st_uid, st.st_gid))
             yield rel, None, f"unreadable-dir:{err.errno}"
             continue
         for e in entries:
@@ -83,6 +89,7 @@ def record(
             bad = 0
         except OSError as e:
             key, bad = f"unreadable:{e.errno}", 1
+            blocked.append((st.st_uid, st.st_gid))
     elif stat.S_ISLNK(st.st_mode):
         kind, key, bad = "l", os.readlink(os.path.join(ROOT, relp)), 0
     elif stat.S_ISDIR(st.st_mode):
@@ -145,6 +152,7 @@ def main() -> None:
         uid=os.getuid(),
         root_uid=os.stat(ROOT).st_uid,
         root_gid=os.stat(ROOT).st_gid,
+        blocked_owner=Counter(blocked).most_common(1)[0][0] if blocked else None,
     )
     print("BEGIN-SCAN")
     print(json.dumps(out))

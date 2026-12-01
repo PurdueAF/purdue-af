@@ -260,6 +260,11 @@ def scan(
         kubectl(ctx, "delete", "pod", name, "--wait=false", check=False)
 
 
+def rescan_owner(scan: dict[str, Any]) -> list[int] | None:
+    owner = scan.get("blocked_owner") or [scan.get("root_uid"), scan.get("root_gid")]
+    return owner if owner[0] else None
+
+
 def status(row: dict[str, Any]) -> tuple[str, str]:
     a, b = row["geddes"], row["geddes2"]
     if not a:
@@ -401,15 +406,15 @@ def main() -> None:
 
     # Geddes2 first: a Geddes volume whose copy is empty is only probed, not walked.
     run([(c, n, i, False) for c, n, i in jobs if c == "geddes2"])
-    # Root on Geddes2 has no DAC_READ_SEARCH: files private to a volume's owner are
-    # read again as that owner, who can.
+    # Root on Geddes2 has no DAC_READ_SEARCH: a volume with private entries is read
+    # again as the owner of most of them.
     run(
         [
-            (c, n, i, False, (i["scan"]["root_uid"], i["scan"]["root_gid"]))
+            (c, n, i, False, tuple(owner))
             for c, n, i in jobs
             if c == "geddes2"
             and (i.get("scan") or {}).get("unreadable")
-            and (i.get("scan") or {}).get("root_uid")
+            and (owner := rescan_owner(i["scan"]))
         ]
     )
     run([(c, n, i, empty_copy(inv["geddes2"][n])) for c, n, i in jobs if c == "geddes"])

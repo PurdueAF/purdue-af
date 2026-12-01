@@ -332,3 +332,27 @@ def test_a_probe_walks_only_an_empty_volume(scan, tmp_path, monkeypatch, capsys)
         capsys.readouterr().out.split("BEGIN-SCAN")[1].split("END-SCAN")[0]
     )
     assert held["probe"] and not held["complete"]
+
+
+def test_the_scanner_names_the_owner_of_what_it_could_not_read(scan, tree):
+    if os.geteuid() == 0:
+        pytest.skip("root reads private directories")
+    private = tree / "users" / "a" / "private"
+    private.chmod(0)
+    try:
+        scan.ROOT, scan.blocked[:] = str(tree), []
+        list(map(scan.record, scan.walk()))
+    finally:
+        private.chmod(0o700)
+    st = private.lstat()
+    assert scan.blocked == [(st.st_uid, st.st_gid)]
+
+
+def test_a_volume_is_rescanned_as_the_owner_of_its_private_entries(pvc_sync):
+    root_owned = {"root_uid": 0, "root_gid": 0}
+    assert pvc_sync.rescan_owner({**root_owned, "blocked_owner": [1001, 100]}) == [
+        1001,
+        100,
+    ]
+    assert pvc_sync.rescan_owner({**root_owned, "blocked_owner": None}) is None
+    assert pvc_sync.rescan_owner({"root_uid": 1001, "root_gid": 100}) == [1001, 100]
