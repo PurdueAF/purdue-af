@@ -1,0 +1,22 @@
+namespace = "cms"
+source_context = "geddes"
+target_context = "geddes2"
+node_selector = { "cms-af-prod" = "true" }
+tolerations = [
+  { key = "hub.jupyter.org/dedicated", operator = "Equal", value = "cms-af", effect = "NoSchedule" },
+]
+# geddes-b015 cannot pull from geddes2-registry; paf-a01 failed one pull.
+exclude_nodes = ["geddes-b015", "paf-a01"]
+# Never migrated: Geddes2 collects its own monitoring data and Flyte history; munge keys are copied by hand.
+skip = [
+  "cvmfs", "prometheus-data-pvc", "grafana", "grafana-private", "storage-loki-0", "pyroscope-data",
+  "flyte-minio", "flyte-postgres", "interlink-cache", "munge-key", "munge-key-*",
+  "krab-outputs", "postgres-data-krab-postgres-0", "sonic-study-data", "agentic-analysis",
+]
+
+# A user home gets the hub chart's home size, class and access modes.
+[[targets]]
+match = "claim-*"
+size = "25Gi"
+storage_class = "geddes-standard-multinode"
+access_modes = ["ReadWriteMany"]
