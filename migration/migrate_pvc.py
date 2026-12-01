@@ -6,6 +6,7 @@
     migrate_pvc.py NAME --execute --commit # copy + verify + swap staging into place
     migrate_pvc.py NAME --abort            # drop staging, restore the target volume root
     add --create-target to create a missing Geddes2 PVC as a copy of the source's
+    add --subpath DIR to migrate one directory of the volume as if it were the volume
 
 Data moves from a read-only rsync daemon on Geddes (behind a private-pool
 LoadBalancer, password per run) to WORKERS rsync pods on Geddes2 writing a
@@ -46,6 +47,7 @@ TOLERATIONS = [
     }
 ]
 EXCLUDE_NODES: list[str] = []
+SUBPATH = ""
 BOOT = "apk add --no-cache -q rsync python3 && exec python3 -c \"import os; exec(os.environ['AGENT_PY'])\" "
 
 
@@ -218,6 +220,14 @@ def pin_node(info: dict[str, Any]) -> str | None:
     return None
 
 
+def check_subpath(path: str) -> str:
+    """A directory below the volume root, normalized; refuses absolute paths and '..'."""
+    parts = [p for p in path.split("/") if p not in ("", ".")]
+    if path.startswith("/") or ".." in parts:
+        raise SystemExit(f"--subpath must be relative to the volume root: {path}")
+    return "/".join(parts)
+
+
 # ------------------------------------------------------------------ objects
 
 
@@ -252,6 +262,8 @@ def pod_spec(
             *extra_mounts,
         ],
     }
+    if SUBPATH:
+        container["volumeMounts"][0]["subPath"] = SUBPATH
     if caps:
         container["securityContext"]["capabilities"] = {"add": caps}
     spec: dict[str, Any] = {
@@ -472,11 +484,18 @@ def main() -> None:
         action="store_true",
         help="proceed with read-write mounters on either side",
     )
+    ap.add_argument(
+        "--subpath",
+        default="",
+        help="migrate this directory of the volume (relative to its root) and nothing else",
+    )
     a = ap.parse_args()
     EXCLUDE_NODES.extend(a.exclude_node)
+    global SUBPATH
+    SUBPATH = check_subpath(a.subpath)
 
     maybe_src, maybe_dst = pvc_info(SRC_CTX, a.pvc), pvc_info(DST_CTX, a.pvc)
-    print(f"PVC {a.pvc}")
+    print(f"PVC {a.pvc}" + (f", directory {SUBPATH}" if SUBPATH else ""))
     if not maybe_src:
         sys.exit("  Geddes  (source): no such PVC")
     created = False
@@ -500,9 +519,10 @@ def main() -> None:
     src, dst = maybe_src, maybe_dst
     for label, info in (("Geddes  (source)", src), ("Geddes2 (target)", dst)):
         writers = [m["pod"] for m in info["mounters"] if not m["readOnly"]]
+        shown = f"{len(writers)}" if SUBPATH else ", ".join(writers) or "none"
         print(
             f"  {label}: {info['phase']}, {info['class']}, {info['mode']}, {info['capacity']}; "
-            f"read-write mounters: {', '.join(writers) or 'none'}"
+            f"read-write mounters: {shown}"
         )
         if info["phase"] != "Bound" and not (
             created and info is dst and info["phase"] == "Pending"
@@ -514,7 +534,12 @@ def main() -> None:
             "a single-node source volume serves from one pod; drop --source-replicas"
         )
     workers = 1 if dst_node else a.workers
-    writers = [m for i in (src, dst) for m in i["mounters"] if not m["readOnly"]]
+    # The volume's mounters say nothing about one directory: the caller picks an idle one.
+    writers = (
+        []
+        if SUBPATH
+        else [m for i in (src, dst) for m in i["mounters"] if not m["readOnly"]]
+    )
     print(
         f"  plan: {'abort' if a.abort else 'copy + verify' + (' + commit' if a.commit else '')}; "
         f"{a.source_replicas} source pod(s){' on ' + src_node if src_node else ''}, "
@@ -522,7 +547,12 @@ def main() -> None:
     )
     if a.commit:
         print(
-            "  commit replaces everything now on the Geddes2 volume and deletes what it replaced"
+            f"  commit replaces everything now in {SUBPATH or 'the volume'} on Geddes2 "
+            "and deletes what it replaced"
+        )
+    if SUBPATH:
+        print(
+            "  the volume's mounters are not checked for one directory: commit only one nobody is writing to"
         )
     if writers and not a.allow_writers and (a.commit or not a.execute):
         print(
@@ -538,6 +568,7 @@ def main() -> None:
     ledger = {
         "run": run,
         "pvc": a.pvc,
+        "subpath": SUBPATH,
         "started": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "workers": workers,
         "shard_depth": a.shard_depth,
@@ -673,6 +704,10 @@ def main() -> None:
                         raise RuntimeError(
                             f"node {p['spec'].get('nodeName')} cannot pull {IMAGE}; "
                             "rerun with --exclude-node for it"
+                        )
+                    if why == "CreateContainerConfigError":
+                        raise RuntimeError(
+                            f"the source pod cannot start ({why}): is {SUBPATH or 'the volume'} there?"
                         )
             time.sleep(5)
         else:

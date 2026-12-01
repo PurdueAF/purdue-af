@@ -203,10 +203,12 @@ def shards() -> None:
                         out.append(r)
                     else:
                         stack.append((r, d + 1))
-    st = os.statvfs(SRC)
-    result(
-        {"shards": sorted(out), "used_bytes": (st.f_blocks - st.f_bfree) * st.f_frsize}
-    )
+    try:  # CephFS counts one directory's bytes; statvfs sees the whole volume
+        used = int(os.getxattr(SRC, "ceph.dir.rbytes"))  # type: ignore[attr-defined,unused-ignore]  # Linux-only
+    except (OSError, AttributeError, ValueError):
+        st = os.statvfs(SRC)
+        used = (st.f_blocks - st.f_bfree) * st.f_frsize
+    result({"shards": sorted(out), "used_bytes": used})
 
 
 # ---------------------------------------------------------------- dest copy

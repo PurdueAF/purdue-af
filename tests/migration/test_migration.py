@@ -144,6 +144,18 @@ def test_excluded_nodes_are_kept_out(migrate_pvc):
     ]
 
 
+def test_a_subpath_run_mounts_only_that_directory(migrate_pvc, monkeypatch):
+    monkeypatch.setattr(migrate_pvc, "SUBPATH", migrate_pvc.check_subpath("users/a/"))
+    spec = migrate_pvc.pod_spec("r", "copy", "v", "/dst", False, None, [])
+    assert spec["containers"][0]["volumeMounts"][0]["subPath"] == "users/a"
+
+
+@pytest.mark.parametrize("path", ["/users/a", "users/../etc", ".."])
+def test_a_subpath_stays_inside_the_volume(migrate_pvc, path):
+    with pytest.raises(SystemExit):
+        migrate_pvc.check_subpath(path)
+
+
 def test_parallel_jobs_are_indexed(migrate_pvc):
     assert migrate_pvc.job("r", "copy", {}, 4)["spec"]["completionMode"] == "Indexed"
     assert "completionMode" not in migrate_pvc.job("r", "commit", {})["spec"]

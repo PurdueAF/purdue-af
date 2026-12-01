@@ -63,6 +63,22 @@ python3 migration/migrate_pvc.py claim-NAME --execute --commit          # with n
 `--create-target` copies the source PVC's labels, annotations, storage class,
 size and access modes, leaving out what Geddes set when it bound the volume.
 
+## Moving one directory of a shared volume
+
+`--subpath DIR` migrates one directory of a volume as if it were the whole
+volume: both clusters mount the volume with `subPath: DIR`, so staging, verify
+and commit see only that directory, and its own owner and mode come over last.
+A missing target directory is created by the kubelet. Every user and project
+under `af-shared-storage` moves this way:
+
+```bash
+python3 migration/migrate_pvc.py af-shared-storage --subpath users/NAME --execute --commit
+```
+
+The volume's mounters say nothing about one directory, so `--subpath` does not
+check them: commit only a directory nobody is writing to, such as one whose
+CephFS `ceph.dir.rctime` is months old.
+
 ## Tuning
 
 | Option | Effect |
@@ -73,6 +89,7 @@ size and access modes, leaving out what Geddes set when it bound the volume.
 | `--verify meta` | Fingerprint size and modification time, not contents; rsync checksums each file in transit |
 | `--create-target` | Creates a missing Geddes2 PVC as a copy of the source's |
 | `--exclude-node NODE` | Keeps the run's pods off a node, such as one that cannot pull the image |
+| `--subpath DIR` | Migrates one directory of the volume and nothing else |
 
 ## Checking which volumes match
 
