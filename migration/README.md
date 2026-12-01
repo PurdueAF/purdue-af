@@ -31,7 +31,8 @@ Geddes2, worker pods pull it into `.pvc-migrate/staging` on the target volume
 with `rsync --fake-super`. Every staged entry stays owned by root, and its real
 owner, group and mode are kept in the `user.rsync.%stat` extended attribute. A
 staging pass can rerun any number of times, while the volume is in use, and
-copies only what changed.
+copies only what changed. Sockets, FIFOs and device files belong to running
+processes and are neither copied nor fingerprinted.
 
 Verify computes a fingerprint of every shard on both clusters, from contents,
 owners and modes. A run that finds a differing shard stops before commit; the

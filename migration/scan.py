@@ -65,6 +65,12 @@ def walk() -> Iterator[tuple[str, os.stat_result | None, str | None]]:
             yield rel, None, f"unreadable-dir:{err.errno}"
             continue
         for e in entries:
+            if not (
+                e.is_dir(follow_symlinks=False)
+                or e.is_file(follow_symlinks=False)
+                or e.is_symlink()
+            ):
+                continue  # sockets, FIFOs and devices are not migrated
             relp = f"{rel}/{e.name}" if rel else e.name
             try:
                 st = e.stat(follow_symlinks=False)
@@ -92,10 +98,8 @@ def record(
             blocked.append((st.st_uid, st.st_gid))
     elif stat.S_ISLNK(st.st_mode):
         kind, key, bad = "l", os.readlink(os.path.join(ROOT, relp)), 0
-    elif stat.S_ISDIR(st.st_mode):
-        kind, key, bad = "d", "", 0
     else:
-        kind, key, bad = "o", "", 0
+        kind, key, bad = "d", "", 0
     rec = (
         f"{relp}\0{kind}\0{st.st_uid}\0{st.st_gid}\0{stat.S_IMODE(st.st_mode):o}\0{key}"
     )

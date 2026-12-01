@@ -131,7 +131,14 @@ def walk(root: str, start: str, prune: set[str], fake: bool) -> tuple[list[str],
     while stack:
         rel = stack.pop()
         with os.scandir(os.path.join(root, rel) if rel else root) as it:
-            names = [e.name for e in it]
+            # Sockets, FIFOs and devices belong to running processes; rsync skips them too.
+            names = [
+                e.name
+                for e in it
+                if e.is_dir(follow_symlinks=False)
+                or e.is_file(follow_symlinks=False)
+                or e.is_symlink()
+            ]
         for name in names:
             r = f"{rel}/{name}" if rel else name
             if rel == "" and name == ".pvc-migrate":
@@ -211,6 +218,8 @@ def rsync(args: list[str]) -> int:
         "-aH",
         "--numeric-ids",
         "--fake-super",
+        "--no-specials",
+        "--no-devices",
         "-W",
         "--delete",
         "--stats",

@@ -1,7 +1,8 @@
 #!/bin/bash
 # End-to-end run of agent.py in Docker: a full-capability source (as on Geddes)
 # and a receiver limited to CHOWN, FOWNER and FSETID (as on Geddes2), over a tree with
-# several owners, private, read-only and setgid directories, links and a large file.
+# several owners, private, read-only and setgid directories, links, a socket, a FIFO
+# and a large file.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,6 +31,7 @@ echo a >/src/users/alice/notes; echo s >/src/users/alice/private/secret; echo b 
 ln -s ../../pixi/global /src/users/bob/link; ln /src/users/bob/sub/data /src/users/bob/hard
 dd if=/dev/urandom of=/src/pixi/global/big bs=1M count=70 status=none; echo top >/src/README
 echo r >/src/projects/ro/file; chmod 555 /src/projects/ro
+mkfifo /src/users/alice/fifo; python3 -c "import socket; socket.socket(socket.AF_UNIX).bind(\"/src/users/alice/sock\")"
 chown -R 1001:100 /src/users/alice; chown -R 1002:100 /src/users/bob; chown -h 1002:100 /src/users/bob/link
 chmod 700 /src/users/alice/private; chmod 600 /src/users/alice/private/secret; chmod 750 /src/users/bob
 chgrp 772 /src/users/alice/kernel; chmod 6775 /src/users/alice/kernel; chown 1003:773 /src/shared; chmod 2775 /src/shared

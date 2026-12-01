@@ -356,3 +356,10 @@ def test_a_volume_is_rescanned_as_the_owner_of_its_private_entries(pvc_sync):
     ]
     assert pvc_sync.rescan_owner({**root_owned, "blocked_owner": None}) is None
     assert pvc_sync.rescan_owner({"root_uid": 1001, "root_gid": 100}) == [1001, 100]
+
+
+def test_fifos_are_left_out_of_both_fingerprints(agent, scan, tree):
+    before = agent.digest(agent.walk(str(tree), "", set(), False)[0])
+    os.mkfifo(tree / "users" / "a" / "fifo")
+    records, _ = agent.walk(str(tree), "", set(), False)
+    assert agent.digest(records) == before == scan_hash(scan, tree)
