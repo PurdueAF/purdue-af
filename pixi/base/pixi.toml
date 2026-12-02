@@ -36,7 +36,7 @@ metakernel            = "==1.0.7"
 # xrootd puts xrdcp/xrdfs on the session PATH; python-xrootd is `import XRootD`.
 xrootd        = "==6.2.2"  # matches the global env
 python-xrootd = "==6.2.2"
-rucio-clients = "==41.5.3"
+rucio-clients = "==42.0.0"
 pytest        = "==9.2.0"
 lz4           = "==4.4.5"
 ipywidgets    = "==8.1.9"
@@ -58,7 +58,7 @@ purdue-af-vscode-button   = "==0.1.2"
 jupyterlab-topbar-text    = "==1.1.2"
 jupyterlab-theme-toggler  = "==1.1.2"
 dask-gateway              = "==2026.3.0"
-pyroscope-io              = "==1.4.0"
+pyroscope-io              = "==2.0.0"
 jupyter-sshd-proxy        = "==0.3.0"
 pixi-kernel               = "==0.7.1"
 
