@@ -422,6 +422,12 @@
       allowedVersions: '/^3\\.9\\.\\d+$/',
     },
     {
+      // pytorch 2.15's GPU builds need CUDA 13; Geddes runs R580 (see Triton above).
+      matchPackageNames: ['pytorch'],
+      matchFileNames: ['pixi/global/pixi.toml'],
+      allowedVersions: '/^2\\.14\\.\\d+$/',
+    },
+    {
       // The Intel Mac cap in the mypy hook. Relax when no dev Python runs under Rosetta.
       matchPackageNames: ['cryptography'],
       matchFileNames: ['.pre-commit-config.yaml'],
