@@ -395,13 +395,6 @@
       allowedVersions: '<23',
     },
     {
-      // 6.0 moves the Python bindings to `python-xrootd`, which rucio-clients and fsspec-xrootd need.
-      // To lift: move both pixi manifests, add `python-xrootd`, confirm `import XRootD` and fsspec-xrootd.
-      matchPackageNames: ['xrootd'],
-      matchDatasources: ['conda'],
-      allowedVersions: '<6',
-    },
-    {
       // Python stays at 3.12 outside pixi/global. pixi/base's minor is also baked into the AF
       // Dockerfile's site-packages path and the hub's sitecustomize.py mountPath: raise them together.
       matchPackageNames: ['python', 'docker.io/library/python'],

@@ -33,8 +33,9 @@ nb_conda_kernels      = "==2.5.1"
 metakernel            = "==1.0.7"
 
 # Other tools
-# xrootd puts xrdcp/xrdfs on the session PATH.
-xrootd        = "==5.9.2"  # matches the global env
+# xrootd puts xrdcp/xrdfs on the session PATH; python-xrootd is `import XRootD`.
+xrootd        = "==6.2.2"  # matches the global env
+python-xrootd = "==6.2.2"
 rucio-clients = "==41.5.3"
 pytest        = "==9.2.0"
 lz4           = "==4.4.5"
