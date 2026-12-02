@@ -110,6 +110,24 @@ def pypi_toplevels(name: str) -> list[str] | None:
     return None  # not installed at all
 
 
+def reclaim(root: str) -> None:
+    """Give `root`'s tree to the caller's uid, top-down, so it can be removed.
+
+    Root's tar extraction (juliapkg's Julia) restores the archive's owners;
+    without DAC_OVERRIDE, root then cannot enter or empty those directories."""
+    uid, gid = os.getuid(), os.getgid()
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            path = os.path.join(dirpath, name)
+            try:
+                if os.lstat(path).st_uid != uid:
+                    os.chown(path, uid, gid, follow_symlinks=False)
+                if name in dirnames and not os.path.islink(path):
+                    os.chmod(path, 0o700)
+            except OSError:
+                pass
+
+
 def import_check(
     python: str, modules: list[str], timeout: float
 ) -> tuple[bool, float, str]:
@@ -136,7 +154,9 @@ def import_check(
                 env=env,
             )
         except subprocess.TimeoutExpired:
+            reclaim(scratch)
             return False, timeout, f"import hung for {timeout:.0f}s"
+        reclaim(scratch)
     elapsed = time.monotonic() - start
     if proc.returncode == 0:
         return True, elapsed, ""
