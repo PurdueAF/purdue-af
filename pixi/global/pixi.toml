@@ -66,6 +66,7 @@ pyjuliacall = "*"
 pytest = "*"
 python = "3.13.*"
 python-graphviz = "*"
+python-xrootd = "6.2.2.*"
 pytorch = "2.14.*"
 # floor: Ray Train clusters run from this env, with Ray's token authentication (2.52+)
 ray-default = ">=2.52"
@@ -85,8 +86,8 @@ vdt = "*"
 vector = "*"
 wrapt = "<2"
 xgboost = "*"
-# The version pixi/base pins; root_base links libxrootd 6.x on its own.
-xrootd = "5.9.2.*"
+# The version pixi/base pins.
+xrootd = "6.2.2.*"
 zuko = "*"
 
 [pypi-dependencies]
