@@ -497,7 +497,12 @@ class TestValidateEnv:
         assert sync.validate_env(tmp_path) is False
 
     @pytest.mark.parametrize("stdout", ["checked 3\nall 3 imported\n\n", ""])
-    def test_passes_on_zero_exit(self, sync, monkeypatch, tmp_path, env_python, stdout):
+    @pytest.mark.parametrize(
+        ("euid", "drop"), [(1000, []), (0, ["--user", "65534:65534"])]
+    )
+    def test_passes_on_zero_exit(
+        self, sync, monkeypatch, tmp_path, env_python, stdout, euid, drop
+    ):
         calls = []
 
         def run(cmd, timeout, **kwargs):
@@ -505,6 +510,7 @@ class TestValidateEnv:
             return subprocess.CompletedProcess(cmd, 0, stdout=stdout)
 
         monkeypatch.setattr(sync, "run_with_heartbeat", run)
+        monkeypatch.setattr(sync.os, "geteuid", lambda: euid)
         assert sync.validate_env(tmp_path) is True
         assert calls == [
             (
@@ -515,6 +521,7 @@ class TestValidateEnv:
                     tmp_path / "pixi.toml",
                     "--env",
                     sync.ENV_NAME,
+                    *drop,
                 ],
                 sync.VALIDATE_TIMEOUT,
             )
