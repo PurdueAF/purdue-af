@@ -26,6 +26,8 @@ WORK_ROOT = Path("/work/pixi")
 CONFIG_DIR = Path("/config")
 PIXI_BIN = "/opt/pixi/bin/pixi"
 ENV_NAME = "default"
+# Imports are checked as nobody: root's tar extraction restores archived owners it cannot then remove.
+CHECK_USER = "65534:65534"
 POLL_SECONDS = 60
 VERIFY_SECONDS = 6 * 3600
 BUILD_TIMEOUT = 90 * 60
@@ -331,6 +333,7 @@ def validate_env(env_dir: str | Path) -> bool:
             env_dir / "pixi.toml",
             "--env",
             ENV_NAME,
+            *(["--user", CHECK_USER] if os.geteuid() == 0 else []),
         ],
         timeout=VALIDATE_TIMEOUT,
     )

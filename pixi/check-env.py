@@ -116,6 +116,11 @@ def reclaim(root: str) -> None:
     Root's tar extraction (juliapkg's Julia) restores the archive's owners;
     without DAC_OVERRIDE, root then cannot enter or empty those directories."""
     uid, gid = os.getuid(), os.getgid()
+    try:
+        os.chown(root, uid, gid)
+        os.chmod(root, 0o700)
+    except OSError:
+        pass
     for dirpath, dirnames, filenames in os.walk(root):
         for name in dirnames + filenames:
             path = os.path.join(dirpath, name)
@@ -128,14 +133,28 @@ def reclaim(root: str) -> None:
                 pass
 
 
+def parse_user(spec: str) -> tuple[int, int]:
+    """`UID:GID` → (uid, gid)."""
+    uid, _, gid = spec.partition(":")
+    if not (uid.isdigit() and gid.isdigit()):
+        raise argparse.ArgumentTypeError(f"expected UID:GID, got {spec!r}")
+    return int(uid), int(gid)
+
+
 def import_check(
-    python: str, modules: list[str], timeout: float
+    python: str,
+    modules: list[str],
+    timeout: float,
+    user: tuple[int, int] | None = None,
 ) -> tuple[bool, float, str]:
     """Import `modules` in ONE fresh interpreter; → (ok, seconds, detail).
 
-    Each subprocess gets a private HOME and TMPDIR: parallel imports of
-    runtime-compiling packages (ROOT/cling in particular) race on shared
-    cache/temp files and crash spuriously otherwise."""
+    Each subprocess gets a private HOME, TMPDIR and working directory:
+    parallel imports of runtime-compiling packages (ROOT/cling in particular)
+    race on shared cache/temp files and crash spuriously otherwise. With
+    `user`, the import runs as that uid:gid, as a session does: an import that
+    installs something (juliacall installs Julia) then extracts without root's
+    owner restoring."""
     code = "; ".join(f"import {m}" for m in modules)
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="check-env-") as scratch:
@@ -145,6 +164,10 @@ def import_check(
             HOME=scratch,
             TMPDIR=scratch,
         )
+        if user is not None:
+            os.chown(scratch, *user)
+            # traversable by root, which enters it before dropping to `user`
+            os.chmod(scratch, 0o711)
         try:
             proc = subprocess.run(
                 [python, "-c", code],
@@ -152,11 +175,15 @@ def import_check(
                 text=True,
                 timeout=timeout,
                 env=env,
+                cwd=scratch,
+                user=user[0] if user else None,
+                group=user[1] if user else None,
+                extra_groups=[] if user else None,
             )
         except subprocess.TimeoutExpired:
-            reclaim(scratch)
             return False, timeout, f"import hung for {timeout:.0f}s"
-        reclaim(scratch)
+        finally:
+            reclaim(scratch)
     elapsed = time.monotonic() - start
     if proc.returncode == 0:
         return True, elapsed, ""
@@ -187,6 +214,12 @@ def main() -> int:
     )
     parser.add_argument(
         "--timeout", type=float, default=180, help="seconds per package [%(default)s]"
+    )
+    parser.add_argument(
+        "--user",
+        type=parse_user,
+        metavar="UID:GID",
+        help="run each import as this unprivileged user (needs root)",
     )
     args = parser.parse_args()
 
@@ -221,7 +254,7 @@ def main() -> int:
     failed = list(missing)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         futures = {
-            pool.submit(import_check, str(python), mods, args.timeout): pkg
+            pool.submit(import_check, str(python), mods, args.timeout, args.user): pkg
             for pkg, mods in sorted(checks.items())
         }
         for fut in concurrent.futures.as_completed(futures):

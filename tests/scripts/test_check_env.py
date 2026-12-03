@@ -4,8 +4,11 @@ derivation, per-package subprocess outcome and the exit-code decision."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 import pytest
 from common import REPO, load_script
@@ -181,6 +184,52 @@ class TestImportCheck:
         assert "check-env-" in env["HOME"]
         assert env["MPLBACKEND"] == "Agg"
         assert seen["timeout"] == 5
+        assert seen["cwd"] == env["HOME"]
+        assert (seen["user"], seen["group"], seen["extra_groups"]) == (None, None, None)
+
+    def test_drops_to_the_given_user(self, check_env, monkeypatch):
+        seen, chowned = {}, []
+
+        def fake_run(cmd, **kwargs):
+            seen.update(kwargs)
+            return _completed(0)
+
+        monkeypatch.setattr(check_env.subprocess, "run", fake_run)
+        monkeypatch.setattr(check_env.os, "chown", lambda *a: chowned.append(a))
+        assert check_env.import_check("/env/python", ["a"], 5, (65534, 65534))[0]
+        assert (seen["user"], seen["group"], seen["extra_groups"]) == (65534, 65534, [])
+        assert chowned[0] == (seen["cwd"], 65534, 65534)
+
+    @pytest.mark.skipif(os.geteuid() != 0, reason="dropping to another uid needs root")
+    def test_an_import_runs_as_the_user_and_its_tree_is_removed(
+        self, check_env, monkeypatch
+    ):
+        # Outside pytest's 0700 tmp_path, which the import's user cannot enter.
+        base = Path(tempfile.mkdtemp())
+        try:
+            base.chmod(0o755)
+            scratch_root, pkg = base / "tmp", base / "lib"
+            scratch_root.mkdir(mode=0o755)
+            pkg.mkdir(mode=0o755)
+            monkeypatch.setattr(check_env.tempfile, "tempdir", str(scratch_root))
+            # Writes a tree as the import's user, as juliapkg does when it installs Julia.
+            (pkg / "writes_tree.py").write_text(
+                "import os, pathlib\n"
+                "assert os.geteuid() == 65534\n"
+                "d = pathlib.Path(os.environ['HOME'], 'julia', 'bin')\n"
+                "d.mkdir(parents=True)\n"
+                "(d / 'julia').write_text('x')\n"
+                "d.chmod(0o555)\n"
+            )
+            (pkg / "writes_tree.py").chmod(0o644)
+            monkeypatch.setenv("PYTHONPATH", str(pkg))
+            ok, _, detail = check_env.import_check(
+                sys.executable, ["writes_tree"], 60, (65534, 65534)
+            )
+            assert (ok, detail) == (True, "")
+            assert list(scratch_root.iterdir()) == []
+        finally:
+            shutil.rmtree(base)
 
     def test_keeps_a_30_line_tail_and_flags_glibcxx(self, check_env, monkeypatch):
         out = "".join(f"line{i}\n" for i in range(40))
@@ -230,7 +279,7 @@ def _python(env_dir):
 def _run_main(check_env, monkeypatch, env_dir, pypi, failing=()):
     calls = []
 
-    def fake_import(python, modules, timeout):
+    def fake_import(python, modules, timeout, user=None):
         calls.append(modules)
         return (modules[0] not in failing, 0.1, "boom")
 
