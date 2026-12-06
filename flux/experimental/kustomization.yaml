@@ -4,7 +4,6 @@ resources:
   - ../../apps/dask-gateway/helmrepo.yaml
   - ../../apps/dask-gateway/helmrelease.yaml
   - ../../apps/dask-gateway/rbac.yaml
-  - ../../apps/dask-gateway/ingress.yaml
 
   - ../../apps/monitoring/helmrepo-grafana.yaml
   - ../../apps/monitoring/pyroscope/helmrelease.yaml

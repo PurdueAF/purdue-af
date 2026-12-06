@@ -16,7 +16,7 @@ spec:
   targetNamespace: cms
   postBuild:
     substitute:
-      enable_ingresses: "true"
+      enable_ingresses: "false"
       namespace: "cms"
       multinode_storage_class: "geddes-standard-multinode"
       singlenode_storage_class: "geddes-standard-singlenode"
