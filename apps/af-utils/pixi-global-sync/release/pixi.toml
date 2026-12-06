@@ -7,7 +7,7 @@ platforms = [{ platform = "linux-64", cuda = "12.4" }]
 # A lock written by a newer pixi is not readable by an older one.
 requires-pixi = ">=0.81"
 # The purdue-af release: X.Y.Z at its tag, X.Y.Z+dev on every commit after it (bump-af-version.py).
-version = "0.14.5"
+version = "0.15.0"
 
 [dependencies]
 awkward = "*"
@@ -16,7 +16,7 @@ awkward-pandas = "*"
 bokeh = "3.9.*"
 cabinetry = "*"
 cms-combine = "==11.1.0"
-coffea = "2026.9.0.*"
+coffea = "2026.11.0.*"
 correctionlib="*"
 dask = "*"
 dask-gateway = "*"
@@ -66,6 +66,7 @@ pyjuliacall = "*"
 pytest = "*"
 python = "3.13.*"
 python-graphviz = "*"
+python-xrootd = "6.2.2.*"
 pytorch = "2.14.*"
 # floor: Ray Train clusters run from this env, with Ray's token authentication (2.52+)
 ray-default = ">=2.52"
@@ -85,8 +86,8 @@ vdt = "*"
 vector = "*"
 wrapt = "<2"
 xgboost = "*"
-# The version pixi/base pins; root_base links libxrootd 6.x on its own.
-xrootd = "5.9.2.*"
+# The version pixi/base pins.
+xrootd = "6.2.2.*"
 zuko = "*"
 
 [pypi-dependencies]
@@ -94,7 +95,7 @@ cmsstyle = "*"
 dbs3-client = "*"
 phyprakit = "*"
 scalpl = "*"
-servicex = "==3.3.1"
+servicex = "==3.4.0"
 termplotlib = "*"
 xgbfir = "*"
 roastcoffea = "*"
