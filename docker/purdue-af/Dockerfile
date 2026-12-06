@@ -94,7 +94,7 @@ RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
 FROM system AS stack
 
 # renovate: datasource=github-releases depName=prefix-dev/pixi extractVersion=^v(?<version>.*)$
-ARG PIXI_VERSION="0.85.0" # read by ci-pixi-*.yml
+ARG PIXI_VERSION="0.86.0" # read by ci-pixi-*.yml
 
 ENV PIXI_HOME="/opt/pixi" \
     BASE_ENV_DIR="/opt/pixi/.pixi/envs/base-env"
@@ -125,13 +125,13 @@ RUN mkdir -p "${PIXI_HOME}/bin" && \
 # Coding-agent CLIs in their own prefix, out of reach of a pixi rebuild. jupyter-ai's
 # Claude/Codex personas appear only when the *-acp adapters are on PATH.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_CODE_VERSION="2.1.334"
+ARG CLAUDE_CODE_VERSION="2.1.337"
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION="0.173.0"
+ARG CODEX_VERSION="0.174.0"
 # renovate: datasource=npm depName=opencode-ai
 ARG OPENCODE_VERSION="1.19.6"
 # renovate: datasource=npm depName=@agentclientprotocol/claude-agent-acp
-ARG CLAUDE_AGENT_ACP_VERSION="0.114.0"
+ARG CLAUDE_AGENT_ACP_VERSION="0.115.0"
 # renovate: datasource=npm depName=@agentclientprotocol/codex-acp
 ARG CODEX_ACP_VERSION="2.13.0"
 ENV NPM_GLOBAL="/opt/npm-global"
