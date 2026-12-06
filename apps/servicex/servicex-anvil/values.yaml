@@ -118,7 +118,7 @@ didFinder:
     enabled: false
 x509Secrets:
   image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/sslhep/x509-secrets
-  initImage: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.24
+  initImage: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.25
   vomsOrg: cms
   nodeSelector: *af-nodes
   tolerations: *af-tolerations

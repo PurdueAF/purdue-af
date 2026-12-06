@@ -26,7 +26,7 @@ spec:
           initContainers:
             # The backups are readable by their owner alone; the copy is opened up for the root updater, which may lack DAC_OVERRIDE.
             - name: copy-latest-backup
-              image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.24
+              image: geddes2-registry.rcac.purdue.edu/dockerhub-proxy-cache/library/alpine:3.25
               securityContext:
                 runAsUser: 616617
               command: ["/bin/sh", "-ec"]
