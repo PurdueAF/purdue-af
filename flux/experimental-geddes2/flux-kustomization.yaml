@@ -17,7 +17,7 @@ spec:
   postBuild:
     substitute:
       cluster_domain: "cms.geddes.rcac.purdue.edu"
-      enable_ingresses: "false"
+      enable_ingresses: "true"
       namespace: "cms"
       jupyterhub_host: "cms.geddes.rcac.purdue.edu"
       multinode_storage_class: "geddes-standard-multinode"
