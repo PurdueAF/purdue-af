@@ -1,6 +1,8 @@
 singleuser:
   podNameTemplate: "purdue-af-{userid}"
   uid: 0
+  # No fsGroup: on CephFS the kubelet would chgrp every file of /work and the home before the session starts.
+  fsGid: null
   cmd: "start-singleuser.sh"
   # Also scopes the continuous image puller: z2jh copies it onto prePuller pods.
   nodeSelector:
