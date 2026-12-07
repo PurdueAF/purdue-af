@@ -73,12 +73,6 @@ resources:
   - ../../apps/agentic-interface/service.yaml
   - ../../apps/agentic-interface/networkpolicy.yaml
 
-  - ../../apps/mattermost-agent/deployment.yaml
-  - ../../apps/mattermost-agent/networkpolicy.yaml
-  - ../../apps/mattermost-agent/pvc.yaml
-  - ../../apps/mattermost-agent/service.yaml
-  - ../../apps/mattermost-agent/secret.yaml
-
   - ../../apps/monitoring/af-monitoring/deployment-af-node-monitor.yaml
   - ../../apps/monitoring/af-monitoring/deployment-af-xcache-probe.yaml
   - ../../apps/monitoring/af-monitoring/daemonset-af-node-probe.yaml
@@ -169,14 +163,6 @@ configMapGenerator:
   - name: kuberay-operator-config
     files:
       - values.yaml=../../apps/ray/operator/values.yaml
-
-  - name: mattermost-agent
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - ../../apps/mattermost-agent/agent.py
-      - ../../apps/mattermost-agent/system-prompt.md
 
   - name: user-docs
     options:
