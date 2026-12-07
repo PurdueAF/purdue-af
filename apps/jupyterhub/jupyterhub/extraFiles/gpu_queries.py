@@ -25,6 +25,8 @@ _NODE_SCOPE = (
     ' * on (node) group_left() group by (node) (kube_node_spec_taint{value="cms-af"})'
 )
 _GPU_RESOURCE = 'resource=~"nvidia_com_(mig_.+|gpu)"'
+# Non-empty whenever kube-state-metrics is scraped, GPUs or not.
+NODES_QUERY = "count(kube_node_info)"
 ALLOC_QUERY = (
     "sum by (resource) ("
     "kube_node_status_allocatable{" + _GPU_RESOURCE + "}" + _NODE_SCOPE + ")"
