@@ -14,6 +14,10 @@ hub:
     type: sqlite-memory
     pvc: null
   config:
+    KubeSpawner:
+      # Prod's context starts the container as root for start.sh; kind boots jupyterhub-singleuser directly, as jovyan.
+      container_security_context:
+        runAsUser: 1000
     PurdueCILogonOAuthenticator:
       admin_users: ["admin-e2e"] # fixtures carry no real usernames
       # Browser-side URL (test client reaches the mock via port-forward);
