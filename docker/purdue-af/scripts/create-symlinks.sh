@@ -1,4 +1,8 @@
 #!/bin/bash
+# Every path below is in the home, so the links are made as the user.
+source /usr/local/bin/af-as-user.sh
+# shellcheck disable=SC2016
+af_as_user bash -c '
 NEW_HOME=/home/$NB_USER
 if [ ! -L "$NEW_HOME/eos-purdue" ]; then ln -sf /eos/purdue/ "$NEW_HOME/eos-purdue"; fi
 if [ -L "$NEW_HOME/depot" ] || [ -f "$NEW_HOME/depot" ]; then rm -f "$NEW_HOME/depot"; fi
@@ -19,3 +23,4 @@ for project in "${projects[@]}"; do
 		ln -s "$target" "$link"
 	fi
 done
+'

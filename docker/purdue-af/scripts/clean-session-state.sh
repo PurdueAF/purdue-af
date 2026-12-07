@@ -5,6 +5,7 @@
 # never ~/.claude/jobs, whose tmp/ holds user-written scripts.
 
 _CSS_HOME="/home/${NB_USER}"
+source /usr/local/bin/af-as-user.sh
 
 # Directories emptied but kept: everything inside is per-process runtime state.
 _css_dirs=(
@@ -40,7 +41,7 @@ _css_removed=0
 _css_rm() {
 	local path="$1"
 	[ -e "$path" ] || [ -L "$path" ] || return 0
-	if rm -rf -- "$path" 2>/dev/null; then
+	if af_as_user rm -rf -- "$path" 2>/dev/null; then
 		_css_removed=$((_css_removed + 1))
 	fi
 	return 0

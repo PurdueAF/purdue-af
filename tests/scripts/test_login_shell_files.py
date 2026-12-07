@@ -118,18 +118,23 @@ def test_unwritable_dotfiles_are_not_fatal(dotfiles, tmp_path):
 
 
 def test_a_link_at_bashrc_af_is_replaced_not_followed(tmp_path):
-    """Root writes this file and chowns it to root; a planted link must not aim that elsewhere."""
+    """The file is put in place and chowned to root; a planted link must not aim that elsewhere."""
     home = tmp_path / "home"
     home.mkdir()
     precious = tmp_path / "precious"
     precious.write_text("precious\n")
     (home / ".bashrc_af").symlink_to(precious)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "chown").write_text("#!/bin/bash\nexit 0\n")
+    (bindir / "chown").chmod(0o755)
     body = SCRIPT.read_text()
     start = body.index('bashrc_af_file="$NEW_HOME/.bashrc_af"')
-    writer = body[start : body.index("\nEOF\n", start) + len("\nEOF\n")]
+    end = 'chmod 644 "$bashrc_af_file"\n'
+    writer = body[start : body.index(end, start) + len(end)]
     subprocess.run(
-        ["bash", "-c", f'NEW_HOME="{home}"\n{writer}'],
-        env={"PATH": os.environ["PATH"], "NB_USER": "alice"},
+        ["bash", "-c", f'NEW_HOME="{home}"\nsource {HELPER}\n{writer}'],
+        env={"PATH": f"{bindir}:{os.environ['PATH']}", "NB_USER": "alice"},
         check=True,
     )
     assert precious.read_text() == "precious\n"

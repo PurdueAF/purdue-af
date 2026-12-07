@@ -317,6 +317,13 @@ hub:
           name: auth-secret
           key: cilogon_client_secret
   config:
+    KubeSpawner:
+      # Geddes2 starts containers with no capabilities and admits these on request; start.sh refits the user and hands over the home with them.
+      container_security_context:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          add: [CHOWN, FOWNER, SETUID, SETGID]
     PurdueCILogonOAuthenticator:
       auto_login: True
       auto_login_oauth2_authorize: True

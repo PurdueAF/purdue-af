@@ -76,8 +76,7 @@ export XDG_CACHE_HOME="/home/${NB_USER}/.cache"
 run-hooks /usr/local/bin/before-notebook.d
 
 echo "Running as ${NB_USER}:" "${cmd[@]}"
-# sudo's environment rules drop PATH and PYTHONPATH, so they are passed explicitly.
-exec sudo --preserve-env --set-home --user "${NB_USER}" \
-	PATH="${PATH}" \
-	PYTHONPATH="${PYTHONPATH:-}" \
+# setpriv, not sudo or runuser: PAM needs AUDIT_WRITE, which Geddes2 refuses.
+exec setpriv --reuid "${NB_UID}" --regid "${NB_GID}" --init-groups \
+	env HOME="/home/${NB_USER}" USER="${NB_USER}" LOGNAME="${NB_USER}" \
 	"${cmd[@]}"

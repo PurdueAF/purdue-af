@@ -15,7 +15,7 @@ if [ -f /etc/secrets/munge/munge.key ]; then
 	# kubectl cp often leaves the PVC file world-readable; tighten if the mount is writable
 	chmod 400 /etc/secrets/munge/munge.key 2>/dev/null || true
 	chown root:munge /etc/secrets/munge/munge.key 2>/dev/null || true
-	su -l munge -s /usr/sbin/munged
+	setpriv --reuid "$(id -u munge)" --regid "$(id -g munge)" --init-groups /usr/sbin/munged
 fi
 
 # Setup user home directory
@@ -45,7 +45,7 @@ mkdir -p "/work/users/$NB_USER"
 chmod 755 "/work/users/$NB_USER"
 chown "$NB_UID:users" "/work/users/$NB_USER"
 # Writable Pixi user home (CLI global layout); image stack under /opt/pixi may be read-only.
-mkdir -p "/work/users/$NB_USER/.pixi-home"
+af_as_user mkdir -p "/work/users/$NB_USER/.pixi-home"
 chown "$NB_UID:users" "/work/users/$NB_USER/.pixi-home"
 
 # Install pixi-global kernel as python3 in both base env and user space (JupyterLab vs VSCode discovery)
@@ -80,9 +80,10 @@ if [ -d "${PIXI_GLOBAL}" ] && [ -f "${PIXI_GLOBAL}/pixi.toml" ] && [ -f "${PIXI_
 	fi
 fi
 
-# Create bashrc_af file; root writes it, so a user's link at that path goes first.
+# Create bashrc_af file: composed in /tmp, put in place by the user (root cannot
+# write into the home), then handed to root. A user's link at that path goes first.
 bashrc_af_file="$NEW_HOME/.bashrc_af"
-rm -f "$bashrc_af_file"
+bashrc_af_tmp="$(mktemp)"
 
 # sshd starts its shells with an empty environment: they get these values from this file.
 for _var in NB_USER NB_UID NB_GID PYROSCOPE_SERVER PYROSCOPE_APP \
@@ -90,9 +91,9 @@ for _var in NB_USER NB_UID NB_GID PYROSCOPE_SERVER PYROSCOPE_APP \
 	if [ -n "${!_var:-}" ]; then
 		printf 'export %s=%q\n' "$_var" "${!_var}"
 	fi
-done >"$bashrc_af_file"
+done >"$bashrc_af_tmp"
 
-cat >>"$bashrc_af_file" <<'EOF'
+cat >>"$bashrc_af_tmp" <<'EOF'
 
 # Under sshd, PATH holds only the system directories.
 case ":${PATH}:" in
@@ -126,7 +127,7 @@ EOF
 
 # Initialize conda in bashrc_af
 if [ -f "${BASE_ENV_DIR}/bin/conda" ]; then
-	cat >>"$bashrc_af_file" <<'EOF'
+	cat >>"$bashrc_af_tmp" <<'EOF'
 
 # >>> conda initialize >>>
 __conda_setup="$('/opt/pixi/.pixi/envs/base-env/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
@@ -146,6 +147,10 @@ EOF
 fi
 
 # Make .bashrc_af read-only for user (system-managed file)
+chmod 644 "$bashrc_af_tmp"
+af_as_user rm -f "$bashrc_af_file"
+af_as_user cp "$bashrc_af_tmp" "$bashrc_af_file"
+rm -f "$bashrc_af_tmp"
 chown root:root "$bashrc_af_file"
 chmod 644 "$bashrc_af_file"
 
