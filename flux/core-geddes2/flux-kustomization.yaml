@@ -17,6 +17,8 @@ spec:
   postBuild:
     substitute:
       cluster_domain: "cms.geddes.rcac.purdue.edu"
+      dask_gateway_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
+      dask_gateway_proxy_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
       enable_ingresses: "true"
       namespace: "cms"
       jupyterhub_db_pv_selector: ""
