@@ -1,11 +1,11 @@
 #!/bin/bash
 # Run a command as the notebook user; sourced by the before-notebook.d hooks.
-# Hooks write below $HOME through this: part of a home may be symlinked onto
-# /depot, NFS with root_squash, where root cannot write. Files directly in $HOME
-# are on CephFS and stay as they are (.bashrc_af is root-owned on purpose).
+# Hooks write below $HOME through this: root has no DAC_OVERRIDE on Geddes2, and
+# part of a home may be symlinked onto /depot, NFS with root_squash.
 af_as_user() {
 	if [ "$(id -u)" -eq 0 ] && [ -n "${NB_USER:-}" ]; then
-		runuser -u "$NB_USER" -- "$@"
+		setpriv --reuid "$(id -u "$NB_USER")" --regid "$(id -g "$NB_USER")" --init-groups \
+			env HOME="/home/$NB_USER" USER="$NB_USER" LOGNAME="$NB_USER" "$@"
 	else
 		"$@"
 	fi

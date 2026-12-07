@@ -85,8 +85,10 @@ ENV SHELL=/bin/bash \
     LC_ALL=en_US.UTF-8 \
     HOME="/home/${NB_USER}"
 
+# start.sh edits the user as root without DAC_OVERRIDE (Geddes2 refuses it), so root needs owner access to the shadow files.
 RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
-    useradd -l -m -s /bin/bash -N -u "${NB_UID}" "${NB_USER}"
+    useradd -l -m -s /bin/bash -N -u "${NB_UID}" "${NB_USER}" && \
+    find /etc -maxdepth 1 -type f -name '*shadow*' -exec chmod 600 {} +
 
 # ------------------------------------------------------------
 # Stage: stack (all pixi + extensions + config generation)
@@ -266,12 +268,7 @@ RUN nvcc --version >/dev/null && \
 # start.sh as a real session runs it: refits the user, outlives a failing hook, keeps its exports.
 # hadolint ignore=DL3002
 USER root
-# The build sandbox fails sudo's PAM account check even for root, so a shim switches users with runuser.
-RUN printf '%s\n' '#!/bin/bash' \
-        'while [[ $1 == --* ]]; do [[ $1 == --user ]] && { u=$2; shift; }; shift; done' \
-        'exec runuser -u "$u" -- env "$@"' > /usr/local/bin/sudo && \
-    chmod 755 /usr/local/bin/sudo && \
-    rm -f /usr/local/bin/before-notebook.d/* && \
+RUN rm -f /usr/local/bin/before-notebook.d/* && \
     printf 'false\nexport SMOKE_EXPORT=kept\n' > /usr/local/bin/before-notebook.d/smoke.sh && \
     mkdir -p /home/alice && \
     NB_USER=alice NB_UID=1234 NB_GID=1234 CHOWN_HOME=yes \
