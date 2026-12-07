@@ -16,10 +16,10 @@ spec:
   targetNamespace: cms
   postBuild:
     substitute:
-      cluster_domain: "cmsdev.geddes.rcac.purdue.edu"
+      cluster_domain: "cms.geddes.rcac.purdue.edu"
       enable_ingresses: "false"
       namespace: "cms"
-      jupyterhub_host: "cmsdev.geddes.rcac.purdue.edu"
+      jupyterhub_host: "cms.geddes.rcac.purdue.edu"
       multinode_storage_class: "geddes-standard-multinode"
       singlenode_storage_class: "geddes-standard-singlenode"
       x509_secret_name: "af-x509-proxy"
