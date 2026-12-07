@@ -88,7 +88,7 @@ ENV SHELL=/bin/bash \
 # start.sh edits the user as root without DAC_OVERRIDE (Geddes2 refuses it), so root needs owner access to the shadow files.
 RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
     useradd -l -m -s /bin/bash -N -u "${NB_UID}" "${NB_USER}" && \
-    find /etc -maxdepth 1 -type f -name '*shadow*' -exec chmod 600 {} +
+    chmod 600 /etc/shadow /etc/shadow- /etc/gshadow /etc/gshadow-
 
 # ------------------------------------------------------------
 # Stage: stack (all pixi + extensions + config generation)

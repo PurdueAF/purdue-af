@@ -12,6 +12,7 @@ from common import REPO
 from script_helpers import sandboxed, startup_hooks
 
 SCRIPT = REPO / "docker" / "purdue-af" / "scripts" / "clean-session-state.sh"
+HELPER = REPO / "docker" / "purdue-af" / "scripts" / "af-as-user.sh"
 
 # Laid out from what real AF sessions accumulate: pid-named locks, sockets,
 # process logs and interrupted atomic writes, alongside the things that must
@@ -87,7 +88,10 @@ def run_hook(tmp_path, home):
     script.write_text(
         sandboxed(
             SCRIPT,
-            {'_CSS_HOME="/home/${NB_USER}"': f'_CSS_HOME="{home.parent}/${{NB_USER}}"'},
+            {
+                '_CSS_HOME="/home/${NB_USER}"': f'_CSS_HOME="{home.parent}/${{NB_USER}}"',
+                "source /usr/local/bin/af-as-user.sh": f"source {HELPER}",
+            },
         )
     )
 

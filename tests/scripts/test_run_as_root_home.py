@@ -20,9 +20,10 @@ if [ "$1" = "-u" ]; then echo 0; exit 0; fi
 exec /usr/bin/id "$@"
 """
 
-RUNUSER_STUB = """#!/bin/bash
-printf '%s\\n' "$*" >> "$RUNUSER_LOG"
-shift 3
+# setpriv --reuid U --regid G --init-groups env HOME=... USER=... LOGNAME=... cmd...
+SETPRIV_STUB = """#!/bin/bash
+printf '%s\\n' "$*" >> "$SETPRIV_LOG"
+shift 5
 exec "$@"
 """
 
@@ -61,15 +62,15 @@ def run_hook(home_setup):
     script, home, tmp_path = home_setup
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    runuser_log = tmp_path / "runuser.log"
+    setpriv_log = tmp_path / "setpriv.log"
 
     def _run(as_root=False):
         for name in ("chown", "chmod"):
             (bindir / name).write_text(NOOP_STUB)
             (bindir / name).chmod(0o755)
         if as_root:
-            runuser_log.write_text("")
-            for name, body in (("id", ID_ROOT_STUB), ("runuser", RUNUSER_STUB)):
+            setpriv_log.write_text("")
+            for name, body in (("id", ID_ROOT_STUB), ("setpriv", SETPRIV_STUB)):
                 (bindir / name).write_text(body)
                 (bindir / name).chmod(0o755)
         return subprocess.run(
@@ -81,12 +82,12 @@ def run_hook(home_setup):
                 "HOME": str(tmp_path),
                 "NB_USER": "jovyan",
                 "NB_UID": "1000",
-                "RUNUSER_LOG": str(runuser_log),
+                "SETPRIV_LOG": str(setpriv_log),
             },
         )
 
     def _delegated():
-        return [ln for ln in runuser_log.read_text().splitlines() if ln.strip()]
+        return [ln for ln in setpriv_log.read_text().splitlines() if ln.strip()]
 
     _run.delegated = _delegated
     return _run, home
@@ -111,7 +112,7 @@ def test_as_root_the_home_writes_are_delegated_to_the_user(run_hook):
     assert calls, "nothing was delegated: run-as-root.sh still writes as root"
     for needle in (".local/share/jupyter", ".jupyter"):
         assert any(needle in c for c in calls), f"{needle} not delegated: {calls}"
-    assert all(c.startswith("-u jovyan --") for c in calls), calls
+    assert all(c.startswith("--reuid ") and " USER=jovyan " in c for c in calls), calls
 
 
 def test_an_unwritable_dot_local_does_not_kill_the_session(run_hook, tmp_path):
@@ -159,10 +160,15 @@ def bashrc_af(tmp_path, **env):
     """The file the hook writes, from the environment the hub gives the hook."""
     body = SCRIPT.read_text()
     start = body.index('bashrc_af_file="$NEW_HOME/.bashrc_af"')
-    writer = body[start : body.index("\nEOF\n", start) + len("\nEOF\n")]
+    end = 'chmod 644 "$bashrc_af_file"\n'
+    writer = body[start : body.index(end, start) + len(end)]
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "chown").write_text(NOOP_STUB)
+    (bindir / "chown").chmod(0o755)
     subprocess.run(
-        ["bash", "-c", f'NEW_HOME="{tmp_path}"\n{writer}'],
-        env={"PATH": os.environ["PATH"], **env},
+        ["bash", "-c", f'NEW_HOME="{tmp_path}"\nsource {HELPER}\n{writer}'],
+        env={"PATH": f"{bindir}:{os.environ['PATH']}", **env},
         check=True,
     )
     return tmp_path / ".bashrc_af"
