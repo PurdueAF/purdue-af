@@ -9,17 +9,17 @@ singleuser:
     ${af_node_label:=cms-af-prod}: ${af_node_label_value:="true"}
   image:
     name: "geddes2-registry.rcac.purdue.edu/ghcr-proxy-cache/purdueaf/purdue-af"
-    tag: "0.15.0"
+    tag: "0.15.1"
   extraLabels:
     username_unescaped: "{username}"
-    docker_image_tag: "0.15.0"
+    docker_image_tag: "0.15.1"
   profileList:
-    - display_name: "Purdue AF 0.15.0"
+    - display_name: "Purdue AF 0.15.1"
       slug: purdue-af
       default: true
       description: 'To use <a href="https://analysis-facility.physics.purdue.edu/guide-ray-train/" target="_blank">Ray</a> for multi-GPU distributed training, start the session with 0 GPUs.'
       kubespawner_override:
-        image: "geddes2-registry.rcac.purdue.edu/ghcr-proxy-cache/purdueaf/purdue-af:0.15.0"
+        image: "geddes2-registry.rcac.purdue.edu/ghcr-proxy-cache/purdueaf/purdue-af:0.15.1"
         cpu_limit: 256
         mem_limit: "256G"
       profile_options:
