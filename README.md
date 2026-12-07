@@ -39,7 +39,6 @@ Whether the ref behind each component holds what is on `main`
 
 ![af-users-graph][core-af-utils-af-users-graph]
 ![af-x509-secrets][core-jupyterhub-af-x509-secrets]
-![database-backup][core-jupyterhub-database-backup]
 ![jupyterhub][core-jupyterhub-jupyterhub]
 ![jupyterhub-ssh][core-jupyterhub-jupyterhub-ssh]
 ![userlist-sync][core-jupyterhub-userlist-sync]
@@ -113,7 +112,6 @@ How a change reaches the cluster, version rules and rollback:
 
 [core-af-utils-af-users-graph]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-af-utils-af-users-graph.json
 [core-jupyterhub-af-x509-secrets]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-jupyterhub-af-x509-secrets.json
-[core-jupyterhub-database-backup]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-jupyterhub-database-backup.json
 [core-jupyterhub-jupyterhub]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-jupyterhub-jupyterhub.json
 [core-jupyterhub-jupyterhub-ssh]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-jupyterhub-jupyterhub-ssh.json
 [core-jupyterhub-userlist-sync]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/core-jupyterhub-userlist-sync.json
