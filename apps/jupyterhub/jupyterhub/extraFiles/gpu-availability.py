@@ -32,6 +32,7 @@ if _CONFIG_D not in sys.path:
     sys.path.insert(0, _CONFIG_D)
 from gpu_queries import ALLOC_QUERY as _ALLOC_QUERY  # noqa: E402
 from gpu_queries import GPU_METRICS  # noqa: E402
+from gpu_queries import NODES_QUERY as _NODES_QUERY  # noqa: E402
 from gpu_queries import USED_QUERY as _USED_QUERY  # noqa: E402
 
 log = get_logger()
@@ -84,12 +85,12 @@ async def get_free_gpus() -> dict[str, int] | None:
         allocatable, used = await asyncio.gather(
             _prom_query(_ALLOC_QUERY), _prom_query(_USED_QUERY)
         )
+        nodes = {} if allocatable else await _prom_query(_NODES_QUERY)
     except Exception as exc:
         log.warning("[gpu-availability] Prometheus query failed: %s", exc)
         return None
-    if not allocatable:
-        # kube-state-metrics data missing — treat as unknown, not as zero
-        log.warning("[gpu-availability] no allocatable GPU metrics in Prometheus")
+    if not allocatable and not nodes:
+        log.warning("[gpu-availability] no kube-state-metrics data in Prometheus")
         return None
     return {
         resource: max(

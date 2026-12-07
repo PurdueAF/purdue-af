@@ -306,6 +306,17 @@ async def test_get_free_gpus_unknown_when_metrics_missing(monkeypatch):
     assert await ns["get_free_gpus"]() is None
 
 
+async def test_get_free_gpus_zero_when_no_node_has_gpus(monkeypatch):
+    ns = load(monkeypatch)
+
+    async def prom(query):
+        return {None: 18.0} if query == ns["_NODES_QUERY"] else {}
+
+    ns["_prom_query"] = prom
+
+    assert await ns["get_free_gpus"]() == {SLICE: 0, FULL: 0, T4: 0}
+
+
 # ── spawn-time enforcement ────────────────────────────────────────────────────
 
 
