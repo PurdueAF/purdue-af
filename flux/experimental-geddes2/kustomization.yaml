@@ -11,22 +11,6 @@ resources:
   - ../../apps/monitoring/loki/helmrelease.yaml
   - ../../apps/monitoring/alloy/helmrelease.yaml
 
-  - ../../apps/servicex/helmrepo.yaml
-  - ../../apps/servicex/servicex-anvil/helmrelease.yaml
-  - ../../apps/servicex/servicex-anvil/secrets.yaml
-  - ../../apps/servicex/servicex-eos/gitrepo.yaml
-  - ../../apps/servicex/servicex-eos/helmrelease.yaml
-  - ../../apps/servicex/servicex-eos/secrets.yaml
-
-  - ../../apps/sonic/supersonic/helmrepo.yaml
-  - ../../apps/sonic/supersonic/helmrelease.yaml
-  - ../../apps/sonic/supersonic-af/helmrelease.yaml
-  - ../../apps/sonic/supersonic-interlink/helmrelease.yaml
-  - ../../apps/sonic/supersonic-interlink/pod-pruner-rbac.yaml
-  - ../../apps/sonic/supersonic-interlink/pod-pruner-cronjob.yaml
-  - ../../apps/sonic/supersonic-interlink-nrp/helmrelease.yaml
-  - ../../apps/sonic/model-manager/helmrelease.yaml
-
   - ../../apps/flyte/helmrepo.yaml
   - ../../apps/flyte/helmrelease.yaml
   - ../../apps/flyte/postgres.yaml
@@ -46,25 +30,13 @@ resources:
   - ../../apps/ray/helmrepo.yaml
   - ../../apps/ray/operator/helmrelease.yaml
 
+  # Renews the NRP kubeconfig that Ray Train submits NRP jobs with.
+  - ../../apps/interlink/nrp/token-renewal/rbac.yaml
+  - ../../apps/interlink/nrp/token-renewal/cronjob.yaml
   - ../../apps/ray-train/rbac.yaml
   - ../../apps/ray-train/deployment.yaml
   - ../../apps/ray-train/service.yaml
   - ../../apps/ray-train/networkpolicy.yaml
-
-  - ../../apps/interlink/helmrepo.yaml
-  - ../../apps/interlink/hammer/helmrelease.yaml
-  - ../../apps/interlink/nrp/helmrelease.yaml
-  - ../../apps/interlink/nrp/secret-s3.yaml
-  - ../../apps/interlink/nrp/token-renewal/rbac.yaml
-  - ../../apps/interlink/nrp/token-renewal/cronjob.yaml
-
-  - ../../apps/krab/gitrepo.yaml
-  - ../../apps/krab/helmrelease.yaml
-  - ../../apps/krab/pvc.yaml
-  - ../../apps/krab/outputs-owner.yaml
-  - ../../apps/krab/secret-postgres.yaml
-  - ../../apps/krab/secret-rabbitmq.yaml
-  - ../../apps/krab/secret-celery.yaml
 
   - ../../apps/agentic-interface/rbac.yaml
   - ../../apps/agentic-interface/deployment.yaml
@@ -117,52 +89,6 @@ configMapGenerator:
   - name: alloy-config
     files:
       - values.yaml=../../apps/monitoring/alloy/values.yaml
-
-  - name: servicex-anvil-config
-    files:
-      - values.yaml=../../apps/servicex/servicex-anvil/values.yaml
-
-  - name: servicex-eos-config
-    files:
-      - values.yaml=../../apps/servicex/servicex-eos/values.yaml
-
-  - name: supersonic-shared-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic/shared/values.yaml
-
-  - name: supersonic-miniaod-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic/miniaod/values.yaml
-
-  - name: supersonic-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic/values.yaml
-
-  - name: supersonic-af-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic-af/values.yaml
-
-  - name: supersonic-interlink-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic-interlink/values.yaml
-
-  # Hand-written Envoy config for supersonic-interlink, referenced by
-  # envoy.external_config in its values.
-  - name: supersonic-interlink-envoy-config-custom
-    files:
-      - envoy.yaml=../../apps/sonic/supersonic-interlink/envoy-config.yaml
-
-  - name: supersonic-interlink-nrp-config
-    files:
-      - values.yaml=../../apps/sonic/supersonic-interlink-nrp/values.yaml
-
-  - name: supersonic-interlink-nrp-envoy-config-custom
-    files:
-      - envoy.yaml=../../apps/sonic/supersonic-interlink-nrp/envoy-config.yaml
-
-  - name: supersonic-model-manager-config
-    files:
-      - values.yaml=../../apps/sonic/model-manager/values-supersonic-af.yaml
 
   - name: kuberay-operator-config
     files:
@@ -234,23 +160,9 @@ configMapGenerator:
       - ../../apps/ray-train/rayjob-nrp.yaml
       - ../../apps/jupyterhub/jupyterhub/extraFiles/gpu_queries.py
 
-  - name: krab-config
-    files:
-      - values.yaml=../../apps/krab/values.yaml
-
   - name: flyte-config
     files:
       - values.yaml=../../apps/flyte/values.yaml
-
-  - name: interlink-hammer-config
-    files:
-      - shared.yaml=../../apps/interlink/values.yaml
-      - values.yaml=../../apps/interlink/hammer/values.yaml
-
-  - name: interlink-nrp-config
-    files:
-      - shared.yaml=../../apps/interlink/values.yaml
-      - values.yaml=../../apps/interlink/nrp/values.yaml
 
   - name: af-node-monitor-config
     files:
