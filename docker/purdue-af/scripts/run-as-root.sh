@@ -11,7 +11,12 @@ export PIXI_CACHE_DIR="/work/users/${NB_USER}/.pixi-cache/"
 # Setup munge authentication
 if [ -f /etc/secrets/munge/munge.key ]; then
 	mkdir -p /etc/munge/
-	install -m 400 -o munge -g munge /etc/secrets/munge/munge.key /etc/munge/munge.key
+	# /etc/munge is munge's 0700 directory: without DAC_OVERRIDE only munge can write into it.
+	_munge_key="$(mktemp)"
+	install -m 400 -o munge -g munge /etc/secrets/munge/munge.key "$_munge_key"
+	setpriv --reuid "$(id -u munge)" --regid "$(id -g munge)" --init-groups \
+		install -m 400 "$_munge_key" /etc/munge/munge.key
+	rm -f "$_munge_key"
 	# kubectl cp often leaves the PVC file world-readable; tighten if the mount is writable
 	chmod 400 /etc/secrets/munge/munge.key 2>/dev/null || true
 	chown root:munge /etc/secrets/munge/munge.key 2>/dev/null || true
