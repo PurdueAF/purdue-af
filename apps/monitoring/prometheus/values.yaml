@@ -567,7 +567,7 @@ serverFiles:
             expr: >
               (kube_node_status_condition{condition="DiskPressure",status="true"} == 1)
               * on (node) group_left ()
-              kube_node_spec_taint{key="hub.jupyter.org/dedicated",value="cms-af"}
+              group by (node)(af_node_info)
             for: 5m
             labels:
               severity: error
@@ -599,7 +599,7 @@ serverFiles:
             expr: >
               (kube_node_status_condition{condition="Ready", status="true"} == 0)
               * on(node) group_left()
-              kube_node_spec_taint{key="hub.jupyter.org/dedicated", value="cms-af"}
+              group by (node)(af_node_info{node_pool="prod"})
             for: 10m
             labels:
               severity: error

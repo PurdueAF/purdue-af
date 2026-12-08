@@ -125,20 +125,20 @@ tests:
         eval_time: 20m
         exp_alerts: []
 
-  - name: NotReady pages only for cms-af capacity
+  - name: NotReady pages only for production AF nodes
     interval: 1m
     input_series:
       - series: 'kube_node_status_condition{condition="Ready",status="true",node="af-down"}'
         values: 0x20
-      - series: 'kube_node_spec_taint{key="hub.jupyter.org/dedicated",value="cms-af",node="af-down"}'
+      - series: 'af_node_info{node="af-down",node_pool="prod"}'
         values: 1x20
       - series: 'kube_node_status_condition{condition="Ready",status="true",node="other-down"}'
         values: 0x20
-      - series: 'kube_node_spec_taint{key="hub.jupyter.org/dedicated",value="other",node="other-down"}'
+      - series: 'af_node_info{node="other-down",node_pool="dev"}'
         values: 1x20
       - series: 'kube_node_status_condition{condition="Ready",status="true",node="af-up"}'
         values: 1x20
-      - series: 'kube_node_spec_taint{key="hub.jupyter.org/dedicated",value="cms-af",node="af-up"}'
+      - series: 'af_node_info{node="af-up",node_pool="prod"}'
         values: 1x20
     promql_expr_test:
       - expr: ALERTS{alertname="AFProdNodesNotReady",alertstate="firing"}
@@ -763,9 +763,9 @@ tests:
         values: 0x10
       - series: 'kube_node_status_condition{node="n3",condition="DiskPressure",status="true"}'
         values: 1x10
-      - series: 'kube_node_spec_taint{node="n1",key="hub.jupyter.org/dedicated",value="cms-af"}'
+      - series: 'af_node_info{node="n1",node_pool="prod"}'
         values: 1x10
-      - series: 'kube_node_spec_taint{node="n2",key="hub.jupyter.org/dedicated",value="cms-af"}'
+      - series: 'af_node_info{node="n2",node_pool="dev"}'
         values: 1x10
     promql_expr_test:
       - expr: ALERTS{alertname="AFNodeDiskPressure",alertstate="firing"}

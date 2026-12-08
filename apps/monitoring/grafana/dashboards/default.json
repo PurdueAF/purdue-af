@@ -307,7 +307,7 @@
       "targets": [
         {
           "refId": "N",
-          "expr": "1 - (sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) or vector(0)) / clamp_min((sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"OK|DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) or vector(0)), 1)",
+          "expr": "1 - (sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(af_node_info)) or vector(0)) / clamp_min((sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"OK|DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(af_node_info)) or vector(0)), 1)",
           "legendFormat": "Geddes storage",
           "datasource": {
             "type": "prometheus",
@@ -1212,7 +1212,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0)",
+          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -1224,7 +1224,7 @@
         },
         {
           "refId": "C",
-          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) - on(resource) (sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0)",
+          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) - on(resource) (sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -1236,7 +1236,7 @@
         },
         {
           "refId": "D",
-          "expr": "(sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0) / (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0)",
+          "expr": "(sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0) / (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -1986,7 +1986,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(kube_node_status_condition{condition=\"Ready\",status=\"true\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(kube_node_status_condition{condition=\"Ready\",status=\"true\"} * on(node) group_left() group by (node)(af_node_info)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2010,7 +2010,7 @@
         },
         {
           "refId": "D",
-          "expr": "(sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) / sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info)) / sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info))) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2018,7 +2018,7 @@
         },
         {
           "refId": "E",
-          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info)) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info)) or sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info)) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2026,7 +2026,7 @@
         },
         {
           "refId": "F",
-          "expr": "(sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) / sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info)) / sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info))) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2034,7 +2034,7 @@
         },
         {
           "refId": "G",
-          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info)) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info)) or sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info)) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2058,7 +2058,7 @@
         },
         {
           "refId": "K",
-          "expr": "(sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2074,7 +2074,7 @@
         },
         {
           "refId": "M",
-          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info))) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2082,7 +2082,7 @@
         },
         {
           "refId": "N",
-          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "(sum by (node)(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info))) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2090,7 +2090,7 @@
         },
         {
           "refId": "O",
-          "expr": "((sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0) / (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "((sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0) / (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2098,7 +2098,7 @@
         },
         {
           "refId": "P",
-          "expr": "((sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
+          "expr": "((sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) - (sum by (node)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (node)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0)) and on(node) group by (node)(af_node_mount_result_fresh{node_pool=~\"prod|dev\"})",
           "legendFormat": "",
           "range": false,
           "instant": true,
@@ -2833,7 +2833,7 @@
         },
         {
           "refId": "E",
-          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",resource=\"cpu\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})",
+          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",resource=\"cpu\"} * on(node) group_left() group by (node)(af_node_info))",
           "legendFormat": "other: reserved",
           "datasource": {
             "type": "prometheus",
@@ -2844,7 +2844,7 @@
         },
         {
           "refId": "F",
-          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",container!=\"\",container!=\"POD\"}[5m]) * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",container!=\"\",container!=\"POD\"}[5m]) * on(node) group_left() group by (node)(af_node_info))",
           "legendFormat": "other: used",
           "datasource": {
             "type": "prometheus",
@@ -3124,7 +3124,7 @@
         },
         {
           "refId": "E",
-          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",resource=\"memory\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})",
+          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",resource=\"memory\"} * on(node) group_left() group by (node)(af_node_info))",
           "legendFormat": "other: reserved",
           "datasource": {
             "type": "prometheus",
@@ -3135,7 +3135,7 @@
         },
         {
           "refId": "F",
-          "expr": "sum(container_memory_working_set_bytes{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",container!=\"\",container!=\"POD\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})",
+          "expr": "sum(container_memory_working_set_bytes{namespace=\"cms\",pod!~\"purdue-af-.*|dask-worker-.*\",container!~\"ray-head|ray-worker\",container!=\"\",container!=\"POD\"} * on(node) group_left() group by (node)(af_node_info))",
           "legendFormat": "other: used",
           "datasource": {
             "type": "prometheus",
@@ -3393,7 +3393,7 @@
         },
         {
           "refId": "C",
-          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|ray-(train|job)-.*\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})",
+          "expr": "sum(kube_pod_container_resource_requests{namespace=\"cms\",pod!~\"purdue-af-.*|ray-(train|job)-.*\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info))",
           "legendFormat": "other: reserved",
           "datasource": {
             "type": "prometheus",

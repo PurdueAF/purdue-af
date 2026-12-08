@@ -4,9 +4,10 @@ interface, so the two never disagree about how many GPUs are free.
 Pure constants: importable as a module (``import gpu_queries``) and harmless
 when z2jh execs it as a config snippet alongside the others.
 
-Availability = allocatable - requested on schedulable (not cordoned) cms-af
-nodes, from kube-state-metrics via Prometheus — the same data the Grafana
-dashboards use, so no extra RBAC is needed anywhere. A GPU that a pod of the
+Availability = allocatable - requested on schedulable (not cordoned)
+production AF nodes, from kube-state-metrics and af-node-monitor's
+af_node_info via Prometheus — the same data the Grafana dashboards use, so no
+extra RBAC is needed anywhere. A GPU that a pod of the
 preemptible PriorityClass holds counts as free: the scheduler evicts that pod
 for a session.
 """
@@ -19,14 +20,15 @@ GPU_METRICS = {
     "nvidia.com/gpu": "nvidia_com_gpu",
 }
 
-# Only schedulable AF nodes count: tainted cms-af and not cordoned.
+# Only nodes sessions schedule on count: production AF nodes, not cordoned.
+_AF_NODES = 'af_node_info{node_pool="prod"}'
 _NODE_SCOPE = (
     " * on (node) group_left() (kube_node_spec_unschedulable == bool 0)"
-    ' * on (node) group_left() group by (node) (kube_node_spec_taint{value="cms-af"})'
+    " * on (node) group_left() group by (node) (" + _AF_NODES + ")"
 )
 _GPU_RESOURCE = 'resource=~"nvidia_com_(mig_.+|gpu)"'
-# Non-empty whenever kube-state-metrics is scraped, GPUs or not.
-NODES_QUERY = "count(kube_node_info)"
+# Non-empty whenever both af-node-monitor and kube-state-metrics are scraped, GPUs or not.
+NODES_QUERY = "count(" + _AF_NODES + ") and on () count(kube_node_info)"
 ALLOC_QUERY = (
     "sum by (resource) ("
     "kube_node_status_allocatable{" + _GPU_RESOURCE + "}" + _NODE_SCOPE + ")"

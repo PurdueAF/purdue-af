@@ -135,6 +135,13 @@ flux_ready = Gauge(
     ["kind", "name"],
 )
 
+node_info = Gauge(
+    "af_node_info",
+    "1 for each node labelled for the AF (cms-af-prod=true or cms-af-dev=true), "
+    "Ready or not. Queries scope node metrics to the AF by joining on it",
+    ["node", "node_pool"],
+)
+
 ALL_MOUNT_GAUGES = (
     mount_valid,
     mount_ping_ms,
@@ -186,6 +193,8 @@ def _init_k8s() -> None:
 
 # node name -> "prod" | "dev", filled by _refresh_node_caches()
 _node_pools: Dict[str, str] = {}
+# (node, node_pool) label sets af_node_info currently exports.
+_node_info_published: set[tuple[str, str]] = set()
 
 
 def _node_is_ready(node: Any) -> bool:
@@ -244,6 +253,14 @@ def _refresh_node_caches() -> None:
     for name, old_pool in prev_pools.items():
         if name not in by_name:
             _clear_node_pool_gauges(name, old_pool)
+
+    current = {(name, pool) for name, (pool, _ready) in by_name.items()}
+    for labelvalues in _node_info_published - current:
+        node_info.remove(*labelvalues)
+    for name, pool in current:
+        node_info.labels(node=name, node_pool=pool).set(1)
+    _node_info_published.clear()
+    _node_info_published.update(current)
 
     _node_pools.clear()
     _node_pools.update({name: pool for name, (pool, _ready) in by_name.items()})
