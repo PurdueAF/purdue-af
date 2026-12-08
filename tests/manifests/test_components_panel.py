@@ -17,7 +17,7 @@ FATAL = {"DeadlineExceeded", "Unavailable", "Internal", "ResourceExhausted"}
 TERM = re.compile(
     r"\(sum\(increase\(csi_operations_seconds_count\{(?P<sel>[^{}]*)\}"
     r"\[(?P<window>[^\]]+)\]\) and on\(node\) group by \(node\)"
-    r"\(kube_node_spec_taint\{[^{}]*\}\)\) or vector\(0\)\)"
+    r"\(af_node_info(?:\{[^{}]*\})?\)\) or vector\(0\)\)"
 )
 
 SKELETON = "1 - X / clamp_min(X, 1)"

@@ -111,6 +111,8 @@ class FakeCoreV1:
 def clear_metrics():
     for metric in nh.ALL_MOUNT_GAUGES:
         metric.clear()
+    nh.node_info.clear()
+    nh._node_info_published.clear()
     nh.monitor_results_available.set(1)
     nh._result_cache.clear()
     yield
@@ -263,6 +265,38 @@ def test_pool_flip_dev_to_prod_drops_dev_series(k8s):
 
     assert nh._node_pools["node-a"] == "prod"
     assert sample("af_node_mount_metadata_latency_ms", node_pool="dev") is None
+
+
+def node_info(node, node_pool):
+    return REGISTRY.get_sample_value(
+        "af_node_info", {"node": node, "node_pool": node_pool}
+    )
+
+
+def test_node_info_follows_the_af_node_set(k8s):
+    nh._refresh_node_caches()
+    assert node_info("node-a", "prod") == 1.0
+
+    k8s.core.nodes = [fake_node("node-b")]
+    nh._last_node_refresh = 0.0
+    nh._af_nodes_cache = []
+    nh._refresh_node_caches()
+
+    assert node_info("node-a", "prod") is None
+    assert node_info("node-a", "dev") is None
+    assert node_info("node-b", "prod") == 1.0
+
+
+def test_node_info_survives_a_refused_node_list(k8s):
+    nh._refresh_node_caches()
+    nh._last_node_refresh = 0.0
+
+    def boom(**kwargs):
+        raise nh.ApiException("denied")
+
+    k8s.core.list_node = boom
+    nh._refresh_node_caches()
+    assert node_info("node-a", "prod") == 1.0
 
 
 # ── update_metrics decision matrix ────────────────────────────────────────────

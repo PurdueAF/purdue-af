@@ -387,7 +387,7 @@
       "targets": [
         {
           "refId": "N",
-          "expr": "1 - (sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) or vector(0)) / clamp_min((sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"OK|DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"})) or vector(0)), 1)",
+          "expr": "1 - (sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(af_node_info)) or vector(0)) / clamp_min((sum(increase(csi_operations_seconds_count{driver_name=~\"rook-ceph.*\",method_name=~\".*Node(Stage|Publish)Volume\",grpc_status_code=~\"OK|DeadlineExceeded|Unavailable|Internal|ResourceExhausted\"}[30m]) and on(node) group by (node)(af_node_info)) or vector(0)), 1)",
           "legendFormat": "Geddes storage",
           "datasource": {
             "type": "prometheus",
@@ -1274,7 +1274,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0)",
+          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -1286,7 +1286,7 @@
         },
         {
           "refId": "C",
-          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) - on(resource) (sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0)",
+          "expr": "(sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) - on(resource) (sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -1298,7 +1298,7 @@
         },
         {
           "refId": "D",
-          "expr": "(sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0) * 0) / (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() kube_node_spec_taint{key=\"hub.jupyter.org/dedicated\",value=\"cms-af\"}) > 0)",
+          "expr": "(sum by (resource)(kube_pod_container_resource_requests{namespace=\"cms\",resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) or (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0) * 0) / (sum by (resource)(kube_node_status_allocatable{resource=~\"nvidia.*\"} * on(node) group_left() group by (node)(af_node_info)) > 0)",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
