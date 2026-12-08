@@ -8,3 +8,16 @@ spec:
       scrape-metrics: "true"
   endpoints:
     - port: "metrics"
+---
+# af-node-monitor stays off scrape-metrics: af-pod-monitor would stamp its pod's node over the AF node label.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: af-node-monitor
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: af-node-monitor
+  endpoints:
+    - port: "metrics"
+      honorLabels: true

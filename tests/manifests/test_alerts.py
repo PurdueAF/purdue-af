@@ -148,6 +148,25 @@ def test_af_node_monitor_has_dedicated_scrape_without_pod_host():
     assert not any(re.sub(r"\W", "_", k) == "scrape_metrics" for k in labels), labels
 
 
+def test_rancher_prometheus_scrapes_af_node_monitor():
+    """Rancher-datasource panels join on af_node_info, so Rancher's Prometheus
+    scrapes af-node-monitor too, through a ServiceMonitor of its own."""
+    services = (REPO / "apps/monitoring/af-monitoring/services.yaml").read_text()
+    service = next(
+        s
+        for s in yaml.safe_load_all(services)
+        if s["metadata"]["name"] == "af-node-monitor-service"
+    )
+    monitors = (REPO / "apps/monitoring/prometheus/servicemonitors.yaml").read_text()
+    labels = service["metadata"].get("labels", {})
+    ports = {p.get("name") for p in service["spec"]["ports"]}
+    assert any(
+        m["spec"]["selector"]["matchLabels"].items() <= labels.items()
+        and any(e["port"] in ports for e in m["spec"]["endpoints"])
+        for m in yaml.safe_load_all(monitors)
+    )
+
+
 def test_af_pod_monitor_scrape_does_not_steal_node_label():
     """af-node-monitor exports node=<AF worker>. Scraping the monitor pod's
     kubernetes node name into the same label renames the worker to exported_node
