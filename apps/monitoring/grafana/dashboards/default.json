@@ -931,7 +931,7 @@
       "gridPos": {
         "x": 0,
         "y": 9,
-        "w": 5,
+        "w": 4,
         "h": 8
       },
       "datasource": {
@@ -964,7 +964,7 @@
           "format": "table"
         }
       ],
-      "description": "Kubernetes quota for the whole cms namespace: what pod requests have reserved against the hard limit. Reserved is the same quantity as the reserved columns in the AF nodes table. At 100% nothing new starts, even if nodes have room.",
+      "description": "Kubernetes quota for the whole cms namespace: what pod requests have reserved against the hard limit. Reserved is the same quantity as the reserved columns in the AF nodes table. At 100% nothing new starts, even if nodes have room. Node capacity shows what the nodes themselves hold.",
       "transformations": [
         {
           "id": "joinByField",
@@ -1065,7 +1065,278 @@
               },
               {
                 "id": "custom.width",
-                "value": 105
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reserved"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.8
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.95
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Free"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.0001
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": []
+      }
+    },
+    {
+      "id": 76,
+      "type": "table",
+      "title": "Node capacity",
+      "gridPos": {
+        "x": 4,
+        "y": 9,
+        "w": 4,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-rancher"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "expr": "sum by (resource)(label_replace(sum(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"a CPU\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})) / 2^30, \"resource\", \"b Memory\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"pods\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"c Pods\", \"resource\", \".*\"))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "expr": "sum by (resource)(label_replace(sum(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"a CPU\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})) / 2^30, \"resource\", \"b Memory\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"pods\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"c Pods\", \"resource\", \".*\")) - sum by (resource)(label_replace(sum(kube_pod_container_resource_requests{resource=\"cpu\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)), \"resource\", \"a CPU\", \"resource\", \".*\") or label_replace(sum(kube_pod_container_resource_requests{resource=\"memory\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)) / 2^30, \"resource\", \"b Memory\", \"resource\", \".*\") or label_replace(sum(kube_pod_info * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)), \"resource\", \"c Pods\", \"resource\", \".*\"))"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "expr": "sum by (resource)(label_replace(sum(kube_pod_container_resource_requests{resource=\"cpu\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)), \"resource\", \"a CPU\", \"resource\", \".*\") or label_replace(sum(kube_pod_container_resource_requests{resource=\"memory\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)) / 2^30, \"resource\", \"b Memory\", \"resource\", \".*\") or label_replace(sum(kube_pod_info * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"}) * on(namespace, pod) group_left() (max by (namespace, pod)(kube_pod_status_phase{phase=~\"Running|Pending\"}) == 1)), \"resource\", \"c Pods\", \"resource\", \".*\")) / sum by (resource)(label_replace(sum(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"a CPU\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"memory\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})) / 2^30, \"resource\", \"b Memory\", \"resource\", \".*\") or label_replace(sum(kube_node_status_allocatable{resource=\"pods\"} * on(node) group_left() (kube_node_spec_unschedulable == bool 0) * on(node) group_left() group by (node)(af_node_info{node_pool=\"prod\"})), \"resource\", \"c Pods\", \"resource\", \".*\"))"
+        }
+      ],
+      "description": "What the scheduler sees: allocatable CPU, memory and pods on the schedulable production AF nodes, against the requests of every pod on them, in any namespace. A session starts only if one node has room for all of its requests, so a pool that is not full can still refuse a large session; the AF nodes table shows each node.",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "resource",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(resource|Value #C|Value #A|Value #D)$"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "resource": "Resource",
+              "Value #C": "Free",
+              "Value #A": "Total",
+              "Value #D": "Reserved"
+            },
+            "indexByName": {
+              "resource": 0,
+              "Value #C": 1,
+              "Value #A": 2,
+              "Value #D": 3
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Resource",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false,
+            "filterable": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Resource"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "a CPU": {
+                        "text": "CPU, cores",
+                        "color": "text",
+                        "index": 0
+                      },
+                      "b Memory": {
+                        "text": "Memory, GiB",
+                        "color": "text",
+                        "index": 1
+                      },
+                      "c Pods": {
+                        "text": "Pods",
+                        "color": "text",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 95
               }
             ]
           },
@@ -1200,9 +1471,9 @@
       "type": "table",
       "title": "GPUs",
       "gridPos": {
-        "x": 5,
+        "x": 8,
         "y": 9,
-        "w": 5,
+        "w": 4,
         "h": 8
       },
       "datasource": {
@@ -1553,9 +1824,9 @@
       "type": "bargauge",
       "title": "Storage utilization",
       "gridPos": {
-        "x": 10,
+        "x": 12,
         "y": 9,
-        "w": 4,
+        "w": 3,
         "h": 8
       },
       "datasource": {
@@ -1652,9 +1923,9 @@
       "type": "histogram",
       "title": "Home directory usage over users",
       "gridPos": {
-        "x": 14,
+        "x": 15,
         "y": 9,
-        "w": 4,
+        "w": 3,
         "h": 8
       },
       "datasource": {
@@ -7518,7 +7789,7 @@
                       "1": {
                         "color": "orange",
                         "index": 1,
-                        "text": "PAUSED — manual work"
+                        "text": "PAUSED \u2014 manual work"
                       }
                     }
                   }
@@ -7652,7 +7923,7 @@
           "instant": true
         }
       ],
-      "title": "Global pixi env — sync status",
+      "title": "Global pixi env \u2014 sync status",
       "type": "stat"
     },
     {
@@ -7932,7 +8203,7 @@
           "refId": "D"
         }
       ],
-      "title": "Global pixi env — sync/health history",
+      "title": "Global pixi env \u2014 sync/health history",
       "type": "state-timeline"
     },
     {
@@ -8067,7 +8338,7 @@
           "interval": "1h"
         }
       ],
-      "title": "Global pixi env — sync activity",
+      "title": "Global pixi env \u2014 sync activity",
       "type": "timeseries"
     },
     {
