@@ -4,7 +4,7 @@ controller:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 6
+      maxUnavailable: 7
   volumes:
     extra:
       - name: alloy-storage

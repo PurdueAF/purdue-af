@@ -166,7 +166,7 @@ serverFiles:
         static_configs:
           - targets:
               - "hammer-osg.rcac.purdue.edu:9100"
-      # Rancher's node-exporter on every node tainted hub.jupyter.org/dedicated=cms-af.
+      # Rancher's node-exporter on every AF node of Geddes and Geddes2.
       - job_name: "node-exporter"
         static_configs:
           - targets:
@@ -176,9 +176,13 @@ serverFiles:
               - "geddes-b013.rcac.purdue.edu:9796"
               - "geddes-b014.rcac.purdue.edu:9796"
               - "geddes-b015.rcac.purdue.edu:9796"
+              - "geddes-d000.rcac.purdue.edu:9796"
+              - "geddes-d001.rcac.purdue.edu:9796"
+              - "geddes-d002.rcac.purdue.edu:9796"
               - "geddes-g000.rcac.purdue.edu:9796"
               - "geddes-g001.rcac.purdue.edu:9796"
               - "geddes-g002.rcac.purdue.edu:9796"
+              - "geddes-g003.rcac.purdue.edu:9796"
               - "paf-a00.cms.rcac.purdue.edu:9796"
               - "paf-a01.cms.rcac.purdue.edu:9796"
               - "paf-a02.cms.rcac.purdue.edu:9796"
