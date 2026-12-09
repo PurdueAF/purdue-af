@@ -7,6 +7,7 @@ are allowed.
 import asyncio
 import copy
 import json
+import os
 import re
 import sys
 import time
@@ -25,6 +26,8 @@ PROMETHEUS_URL = "http://prometheus-server:9090"
 PROMETHEUS_TIMEOUT = 5  # seconds
 CACHE_TTL = 30  # seconds; form renders reuse the last Prometheus answer this long
 GRANT_TTL = 120  # seconds; admitted spawns count as used until Prometheus sees them
+# A cluster whose containerd defaults to runc gives GPU pods the NVIDIA runtime only by RuntimeClass.
+GPU_RUNTIME_CLASS = os.environ.get("GPU_RUNTIME_CLASS", "")
 
 # Shared with the agentic interface; z2jh execs snippets, hence the path.
 _CONFIG_D = "/usr/local/etc/jupyterhub/jupyterhub_config.d"
@@ -219,7 +222,7 @@ async def refuse_gpu_spawn_if_unavailable(spawner: Any, pod: Any) -> Any:
     the user clicks Start); this is the actual gate, and it also covers spawns
     that bypass the form (e.g. the REST API / agentic interface). It also
     hides node GPUs from sessions that did not request any (see
-    hide_gpus_from_pod).
+    hide_gpus_from_pod), and gives sessions that did the GPU_RUNTIME_CLASS.
     """
     requested: dict[str, int] = {}
     any_gpu = False
@@ -233,6 +236,8 @@ async def refuse_gpu_spawn_if_unavailable(spawner: Any, pod: Any) -> Any:
     if not any_gpu:
         hide_gpus_from_pod(pod)
         return pod
+    if GPU_RUNTIME_CLASS:
+        pod.spec.runtime_class_name = GPU_RUNTIME_CLASS
     if not requested:
         return pod
 
