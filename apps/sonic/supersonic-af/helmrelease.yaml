@@ -55,11 +55,15 @@ spec:
                     uid: prometheus
                     type: prometheus
                     url: http://prometheus-server.cms.svc.cluster.local:9090
-          # Surge first and cut over on Envoy /ready: the entrypoint runs apt-get before envoy starts.
+          # Surge first and cut over on Envoy /ready.
           - target:
               kind: Deployment
               name: "supersonic-af-envoy"
             patch: |
+              # The chart's entrypoint apt-get-installs envsubst, which fails without SETUID/SETGID; no Envoy config holds a variable.
+              - op: replace
+                path: /spec/template/spec/containers/0/command
+                value: ["envoy"]
               - op: add
                 path: /spec/strategy
                 value:

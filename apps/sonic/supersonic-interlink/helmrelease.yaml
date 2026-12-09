@@ -36,3 +36,11 @@ spec:
               - op: add
                 path: /spec/triggers/0/metadata/timeout
                 value: "60000"
+          - target:
+              kind: Deployment
+              name: "sonic-hammer-envoy"
+            patch: |
+              # The chart's entrypoint apt-get-installs envsubst, which fails without SETUID/SETGID; no Envoy config holds a variable.
+              - op: replace
+                path: /spec/template/spec/containers/0/command
+                value: ["envoy"]
