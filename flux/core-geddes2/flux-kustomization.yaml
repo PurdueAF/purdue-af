@@ -20,6 +20,7 @@ spec:
       dask_gateway_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
       dask_gateway_proxy_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
       enable_ingresses: "true"
+      gpu_runtime_class: "nvidia"
       namespace: "cms"
       jupyterhub_db_pv_selector: ""
       jupyterhub_db_storage_class: "geddes-standard-singlenode"

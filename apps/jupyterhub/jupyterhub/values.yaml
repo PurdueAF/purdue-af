@@ -316,6 +316,7 @@ hub:
         secretKeyRef:
           name: auth-secret
           key: cilogon_client_secret
+    GPU_RUNTIME_CLASS: "${gpu_runtime_class:=}"
   config:
     KubeSpawner:
       # Geddes2 starts containers with no capabilities and admits these on request; start.sh refits the user and hands over the home with them.

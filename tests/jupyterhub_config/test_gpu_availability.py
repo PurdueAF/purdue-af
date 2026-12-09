@@ -554,3 +554,37 @@ def test_profile_list_left_alone_without_static_list(monkeypatch):
         ns["c"]["KubeSpawner"]["modify_pod_hook"]
         is ns["refuse_gpu_spawn_if_unavailable"]
     )
+
+
+async def test_gpu_spawn_gets_the_gpu_runtime_class(monkeypatch):
+    ns = load(monkeypatch)
+    ns["GPU_RUNTIME_CLASS"] = "nvidia"
+    set_free(ns, {SLICE: 5, FULL: 1, T4: 1})
+    pod = fake_pod({FULL: "1"})
+
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+    assert pod.spec.runtime_class_name == "nvidia"
+
+
+async def test_gpu_spawn_gets_the_runtime_class_when_availability_unknown(monkeypatch):
+    ns = load(monkeypatch)
+    ns["GPU_RUNTIME_CLASS"] = "nvidia"
+    set_free(ns, None)
+    pod = fake_pod({SLICE: "1"})
+
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+    assert pod.spec.runtime_class_name == "nvidia"
+
+
+async def test_runtime_class_left_alone_without_gpus_or_setting(monkeypatch):
+    ns = load(monkeypatch)
+    ns["GPU_RUNTIME_CLASS"] = "nvidia"
+    pod = fake_pod({"cpu": "4"})
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+    assert not hasattr(pod.spec, "runtime_class_name")
+
+    ns["GPU_RUNTIME_CLASS"] = ""
+    set_free(ns, {SLICE: 5, FULL: 1, T4: 1})
+    pod = fake_pod({FULL: "1"})
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+    assert not hasattr(pod.spec, "runtime_class_name")
