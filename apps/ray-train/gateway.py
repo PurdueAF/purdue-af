@@ -63,6 +63,8 @@ log = logging.getLogger("ray-train-gateway")
 
 NAMESPACE = os.environ.get("NAMESPACE", "cms")
 HUB_API = os.environ.get("JUPYTERHUB_API_URL", "http://hub:8081/hub/api")
+# A cluster whose containerd defaults to runc gives GPU pods the NVIDIA runtime only by RuntimeClass.
+GPU_RUNTIME_CLASS = os.environ.get("GPU_RUNTIME_CLASS", "")
 CODE = Path(__file__)
 # Beside this file in the ConfigMap, as in the repository.
 TEMPLATE = CODE.with_name("raycluster.yaml")
@@ -678,6 +680,8 @@ def worker_group(
     pod = group["template"]["spec"]
     if preemptible:
         pod["priorityClassName"] = PREEMPTIBLE_PRIORITY_CLASS
+    if GPU_RUNTIME_CLASS:
+        pod["runtimeClassName"] = GPU_RUNTIME_CLASS
     for container in pod["containers"]:
         for amounts in container["resources"].values():
             for other in FLAVORS:

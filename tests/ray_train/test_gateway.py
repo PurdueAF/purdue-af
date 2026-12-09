@@ -1667,6 +1667,21 @@ async def test_only_the_gpus_past_the_first_are_preemptible(env):
     assert rest["template"] == first["template"]
 
 
+async def test_gpu_workers_run_under_the_gpu_runtime_class(env, monkeypatch):
+    monkeypatch.setattr(gw, "GPU_RUNTIME_CLASS", "nvidia")
+    await call(env, gpus="2")
+    for group in cluster_spec(env)["workerGroupSpecs"]:
+        assert group["template"]["spec"]["runtimeClassName"] == "nvidia"
+    head = cluster_spec(env)["headGroupSpec"]["template"]["spec"]
+    assert "runtimeClassName" not in head
+
+
+async def test_no_runtime_class_unless_one_is_set(env):
+    await call(env)
+    (group,) = cluster_spec(env)["workerGroupSpecs"]
+    assert "runtimeClassName" not in group["template"]["spec"]
+
+
 async def test_head_and_workers_run_as_the_user_in_the_environment(env):
     await call(env, gpus="2", env_path=ENV_A)
     head = cluster_spec(env)["headGroupSpec"]["template"]

@@ -226,3 +226,34 @@ configMapGenerator:
   - name: af-xcache-probe-config
     files:
       - ../../docker/af-node-monitor/xcache_probe.py
+
+# Geddes2's containerd defaults to runc: Triton gets the driver only under the GPU RuntimeClass.
+patches:
+  - target:
+      kind: HelmRelease
+      name: supersonic
+    patch: |
+      - op: add
+        path: /spec/postRenderers/0/kustomize/patches/-
+        value:
+          target:
+            kind: Deployment
+            name: supersonic-inference-server
+          patch: |
+            - op: add
+              path: /spec/template/spec/runtimeClassName
+              value: ${gpu_runtime_class}
+  - target:
+      kind: HelmRelease
+      name: supersonic-af
+    patch: |
+      - op: add
+        path: /spec/postRenderers/0/kustomize/patches/-
+        value:
+          target:
+            kind: Deployment
+            name: supersonic-af-inference-server
+          patch: |
+            - op: add
+              path: /spec/template/spec/runtimeClassName
+              value: ${gpu_runtime_class}
