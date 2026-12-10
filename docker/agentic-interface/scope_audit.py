@@ -31,7 +31,11 @@ WINDOW = 3600
 TIMEOUT = 60.0
 COVERED = {"__name__", *NAMESPACE_LABELS, *IDENTITY_LABELS, *OBJECT_LABELS}
 LEGACY_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
-NAMES_A_PERSON = ".*(?:" + "|".join(re.escape(p) for p in USER_PREFIXES) + ").*"
+# A prefix after a letter, digit or dot is inside a component's own name
+# (Loki's "frontend.volume-results-cache"), not the start of a person's object.
+NAMES_A_PERSON = (
+    "(?:.*[^A-Za-z0-9.])?(?:" + "|".join(re.escape(p) for p in USER_PREFIXES) + ").*"
+)
 SHARED = "|".join(f".*{re.escape(p)}.*" for p in SHARED_PREFIXES)
 
 UNSCOPED = Gauge(
