@@ -1535,7 +1535,7 @@
       "gridPos": {
         "x": 10,
         "y": 18,
-        "w": 5,
+        "w": 9,
         "h": 8
       },
       "datasource": {
@@ -1886,9 +1886,9 @@
       "type": "bargauge",
       "title": "Storage utilization",
       "gridPos": {
-        "x": 15,
+        "x": 19,
         "y": 18,
-        "w": 4,
+        "w": 5,
         "h": 8
       },
       "datasource": {
@@ -1978,101 +1978,6 @@
           "titleSize": 14,
           "valueSize": 22
         }
-      }
-    },
-    {
-      "id": 12,
-      "type": "histogram",
-      "title": "Home directory usage over users",
-      "gridPos": {
-        "x": 19,
-        "y": 18,
-        "w": 5,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "How full each user's /home volume is, one count per user, 10% buckets. Anything in the rightmost bucket is a session about to stop working; the exact users are on the Users Statistics dashboard.",
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "af_home_dir_util{namespace=\"cms\",job=\"af-pod-monitor\",username!=\"\"} * 100",
-          "instant": true,
-          "range": false,
-          "format": "table",
-          "legendFormat": ""
-        }
-      ],
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": ["Value"]
-            }
-          }
-        }
-      ],
-      "options": {
-        "bucketSize": 10,
-        "bucketOffset": 0,
-        "combine": false,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 60,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            }
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#5794F2",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "users"
-              }
-            ]
-          }
-        ]
       }
     }
   ]
