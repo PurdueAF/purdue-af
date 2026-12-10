@@ -13,7 +13,10 @@ from httpx import AsyncClient, Response
 def test_covered_labels_are_skipped_and_the_rest_checked():
     assert {"pod", "username", "namespace", "__name__"} <= scope_audit.COVERED
     [person] = scope_audit.checks("csi_volume")
-    assert 'csi_volume=~".*(?:' in person and "ray\\\\-train\\\\-gateway" in person
+    assert (
+        'csi_volume=~"(?:.*[^A-Za-z0-9.])?(?:' in person
+        and "ray\\\\-train\\\\-gateway" in person
+    )
     assert len(scope_audit.checks("target_namespace")) == 2
 
 
@@ -22,11 +25,13 @@ def test_a_label_name_outside_the_legacy_charset_is_quoted():
     assert check.startswith('{__name__=~".+","k8s.pod.name"=~')
 
 
-def test_names_a_person_matches_their_objects_anywhere_in_a_value():
+def test_names_a_person_matches_their_objects_where_a_name_starts():
     regex = re.compile(scope_audit.NAMES_A_PERSON)
     assert regex.fullmatch("k8s_notebook_purdue-af-12_cms_x_0")
     assert regex.fullmatch("ray-job-1dc49bb9e8d9fecb-logs")
+    assert regex.fullmatch("tls://dask-scheduler-3f2a.cms:8786")
     assert not regex.fullmatch("hub-6f7c")
+    assert not regex.fullmatch("frontend.volume-results-cache.embedded-cache")
 
 
 @respx.mock
