@@ -317,9 +317,6 @@ hub:
           name: auth-secret
           key: cilogon_client_secret
     GPU_RUNTIME_CLASS: "${gpu_runtime_class:=}"
-    # What pods outside cms request per AF node: a node's requested total minus its cms pods' requests.
-    NODE_RESERVE_CPU: "${node_reserve_cpu:=2}"
-    NODE_RESERVE_MEMORY: "${node_reserve_memory:=26Gi}"
   config:
     KubeSpawner:
       # Geddes2 starts containers with no capabilities and admits these on request; start.sh refits the user and hands over the home with them.

@@ -22,8 +22,6 @@ spec:
       enable_ingresses: "true"
       gpu_runtime_class: "nvidia"
       namespace: "cms"
-      node_reserve_cpu: "2"
-      node_reserve_memory: "4Gi"
       jupyterhub_db_pv_selector: ""
       jupyterhub_db_storage_class: "geddes-standard-singlenode"
       jupyterhub_enable_ingress: "true"

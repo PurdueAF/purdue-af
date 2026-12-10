@@ -242,10 +242,7 @@ def quantity(value: Any) -> float:
 
 
 # What pods outside cms request on each AF node; the AF Prometheus keeps no such series.
-NODE_RESERVE = {
-    "cpu": quantity(os.environ.get("NODE_RESERVE_CPU", "0")),
-    "memory": quantity(os.environ.get("NODE_RESERVE_MEMORY", "0")),
-}
+NODE_RESERVE = {"cpu": 2.0, "memory": 4 * 2**30}
 
 
 def _requests_of(resources: Any) -> dict[str, Any]:
