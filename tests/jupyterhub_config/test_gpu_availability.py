@@ -1,6 +1,7 @@
 """Tests for extraFiles/gpu-availability.py — live GPU counts + spawn refusal."""
 
 import copy
+import importlib
 import logging
 import types
 
@@ -30,7 +31,9 @@ def load(monkeypatch, profile_list=...):
     sink.KubeSpawner.profile_list = (
         copy.deepcopy(PROFILE_LIST) if profile_list is ... else profile_list
     )
-    return load_snippet("gpu-availability.py", monkeypatch, extra_globals={"c": sink})
+    ns = load_snippet("gpu-availability.py", monkeypatch, extra_globals={"c": sink})
+    set_room(ns, None)
+    return ns
 
 
 def load_with_services(monkeypatch, services):
@@ -53,6 +56,24 @@ def set_free(ns, value):
 
     ns["free_gpus"] = _free
     ns["observed_free_gpus"] = _free
+
+
+def load_unstubbed(monkeypatch):
+    """The snippet with node_room as written, for tests of node_room itself."""
+    monkeypatch.setattr(prometheus_client, "REGISTRY", CollectorRegistry())
+    sink = ConfigSink()
+    sink.JupyterHub.services = [culler_service()]
+    sink.KubeSpawner.profile_list = copy.deepcopy(PROFILE_LIST)
+    return load_snippet("gpu-availability.py", monkeypatch, extra_globals={"c": sink})
+
+
+def set_room(ns, free, capacity=None):
+    """Stub per-node room; {node: {resource: amount}}, None for unknown."""
+
+    async def _room():
+        return None if free is None else (capacity or EMPTY, free)
+
+    ns["node_room"] = _room
 
 
 def stub_prometheus(ns, free):
@@ -588,3 +609,175 @@ async def test_runtime_class_left_alone_without_gpus_or_setting(monkeypatch):
     pod = fake_pod({FULL: "1"})
     assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
     assert not hasattr(pod.spec, "runtime_class_name")
+
+
+# ── one node has to fit the whole request ─────────────────────────────────────
+
+GIB = 2**30
+# A GPU node with few cores left, and a CPU node with no GPUs.
+BUSY = {
+    "g001": {"cpu": 25.5, "memory": 400 * GIB, SLICE: 3},
+    "a001": {"cpu": 100, "memory": 400 * GIB},
+}
+
+
+# The same nodes with nothing running.
+EMPTY = {
+    "g001": {"cpu": 126, "memory": 500 * GIB, SLICE: 7},
+    "a001": {"cpu": 126, "memory": 500 * GIB},
+}
+
+
+def unschedulable(ns, reason):
+    return (
+        ns["REGISTRY"].get_sample_value(
+            "purdue_af_hub_spawn_unschedulable_total", {"reason": reason}
+        )
+        or 0.0
+    )
+
+
+def session_pod(cpu, memory, gpus=None):
+    """A session pod as KubeSpawner builds it: requests, GPU limits, a sidecar."""
+    main = types.SimpleNamespace(
+        resources=types.SimpleNamespace(
+            requests={"cpu": cpu, "memory": memory},
+            limits={"cpu": 256, "memory": "256G", **(gpus or {})},
+        )
+    )
+    sidecar = types.SimpleNamespace(
+        resources={"requests": {"cpu": "10m", "memory": "64Mi"}}
+    )
+    return types.SimpleNamespace(spec=types.SimpleNamespace(containers=[main, sidecar]))
+
+
+async def test_spawn_refused_when_no_node_has_cpus_beside_the_gpu(monkeypatch):
+    ns = load(monkeypatch)
+    set_free(ns, {SLICE: 3, FULL: 0, T4: 0})
+    set_room(ns, BUSY)
+
+    with pytest.raises(ns["NoNodeFitsError"], match="at most 25 CPUs") as refused:
+        await ns["refuse_gpu_spawn_if_unavailable"](
+            fake_spawner("alice"), session_pod(64, "32G", {SLICE: 1})
+        )
+
+    assert "right now" in str(refused.value)
+    assert unschedulable(ns, "busy") == 1
+    # a refused spawn holds no GPU
+    assert ns["_recent_grants"] == []
+
+
+async def test_spawn_allowed_when_one_node_fits_it_all(monkeypatch):
+    ns = load(monkeypatch)
+    set_free(ns, {SLICE: 3, FULL: 0, T4: 0})
+    set_room(ns, BUSY)
+
+    pod = session_pod(16, "32G", {SLICE: 1})
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+    pod = session_pod(64, "128G")
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+
+
+async def test_cpu_only_spawn_refused_when_no_node_has_the_cores(monkeypatch):
+    ns = load(monkeypatch)
+    set_room(ns, BUSY)
+
+    with pytest.raises(ns["NoNodeFitsError"], match="at most 100 CPUs"):
+        await ns["refuse_gpu_spawn_if_unavailable"](
+            fake_spawner(), session_pod(110, "16G")
+        )
+
+
+async def test_request_larger_than_any_node_is_told_so(monkeypatch):
+    ns = load(monkeypatch)
+    set_free(ns, {SLICE: 0, FULL: 1, T4: 0})
+    empty = {"a002": {"cpu": 126, "memory": 500 * GIB, FULL: 1}}
+    set_room(ns, empty, capacity=empty)
+
+    with pytest.raises(ns["NoNodeFitsError"], match="large enough") as refused:
+        await ns["refuse_gpu_spawn_if_unavailable"](
+            fake_spawner(), session_pod(128, "16G", {FULL: 1})
+        )
+
+    assert "at most 126 CPUs" in str(refused.value)
+    assert unschedulable(ns, "too_large") == 1
+
+
+async def test_spawn_allowed_when_node_room_unknown(monkeypatch):
+    ns = load(monkeypatch)
+    pod = session_pod(128, "128G")
+    assert await ns["refuse_gpu_spawn_if_unavailable"](fake_spawner(), pod) is pod
+
+
+async def test_node_room_subtracts_requests_and_reserve(monkeypatch):
+    ns = load_unstubbed(monkeypatch)
+    answers = {
+        ns["NODE_ALLOC_QUERY"]: [
+            ({"node": "g001", "resource": "cpu"}, 64.0),
+            ({"node": "g001", "resource": "memory"}, 100.0 * GIB),
+            ({"node": "g001", "resource": "nvidia_com_mig_1g_5gb"}, 7.0),
+            ({"node": "g001", "resource": "pods"}, 110.0),
+        ],
+        ns["NODE_USED_QUERY"]: [
+            ({"node": "g001", "resource": "cpu"}, 40.0),
+            ({"node": "g001", "resource": "nvidia_com_mig_1g_5gb"}, 2.0),
+            ({"node": "gone", "resource": "cpu"}, 8.0),
+        ],
+    }
+
+    async def samples(query):
+        return answers[query]
+
+    ns["_prom_samples"] = samples
+    capacity, free = await ns["node_room"]()
+
+    reserve = ns["NODE_RESERVE"]
+    assert capacity == {
+        "g001": {
+            "cpu": 64 - reserve["cpu"],
+            "memory": 100 * GIB - reserve["memory"],
+            SLICE: 7,
+        }
+    }
+    assert free["g001"]["cpu"] == 24 - reserve["cpu"]
+    assert free["g001"][SLICE] == 5
+
+
+async def test_node_room_unknown_on_query_failure_or_no_data(monkeypatch):
+    ns = load_unstubbed(monkeypatch)
+
+    async def failing(query):
+        raise OSError("down")
+
+    ns["_prom_samples"] = failing
+    assert await ns["node_room"]() is None
+
+    async def empty(query):
+        return []
+
+    ns["_prom_samples"] = empty
+    assert await ns["node_room"]() is None
+
+
+def test_preemptible_pods_count_as_room(monkeypatch):
+    ns = load_unstubbed(monkeypatch)
+    gpu_queries = importlib.import_module("gpu_queries")
+    for priority_class in gpu_queries.SESSION_PREEMPTS:
+        assert priority_class in ns["NODE_USED_QUERY"]
+
+
+def test_pod_requests_default_to_limits_and_include_the_sidecar(monkeypatch):
+    ns = load_unstubbed(monkeypatch)
+    pod = session_pod(64, "32G", {SLICE: 1, FULL: 0})
+
+    assert ns["pod_requests"](pod) == pytest.approx(
+        {"cpu": 64.01, "memory": 32e9 + 64 * 2**20, SLICE: 1}
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("64", 64), (4, 4), ("500m", 0.5), ("32G", 32e9), ("256Mi", 256 * 2**20)],
+)
+def test_quantity(monkeypatch, text, value):
+    assert load_unstubbed(monkeypatch)["quantity"](text) == value

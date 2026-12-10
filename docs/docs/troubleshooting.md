@@ -24,6 +24,11 @@ If you selected a **GPU**, the session is refused while all GPUs of that kind
 are in use; the selection form shows how many are free.
 Choose another kind of GPU, or start without one.
 
+A session is also refused when no single node has all the CPUs, memory and GPU
+you selected free at once. The message says how much a node can offer
+alongside the rest of your selection: start a smaller session, or try again
+later.
+
 ### My session is very slow
 
 * You might be trying to use custom Pixi or Conda environments on a slow 
