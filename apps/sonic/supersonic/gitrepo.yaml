@@ -1,0 +1,14 @@
+# Chart source for every SuperSONIC release: an unreleased commit on upstream main.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: supersonic
+spec:
+  interval: 1h
+  url: https://github.com/fastmachinelearning/SuperSONIC
+  ref:
+    branch: main
+    commit: c8ebacc420b06a971f5c91c0d4167d991d4f5dfc
+  ignore: |
+    /*
+    !/helm/supersonic/

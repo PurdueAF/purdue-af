@@ -7,11 +7,11 @@ spec:
   interval: 1m
   chart:
     spec:
-      chart: supersonic
-      version: "0.4.0"
+      chart: helm/supersonic
       sourceRef:
-        kind: HelmRepository
+        kind: GitRepository
         name: supersonic
+      reconcileStrategy: Revision
       interval: 1m
   install:
     remediation:
@@ -58,7 +58,7 @@ spec:
                     uid: prometheus
                     type: prometheus
                     url: http://prometheus-server.cms.svc.cluster.local:9090
-          # Surge first and cut over on Envoy /ready: the entrypoint runs apt-get before envoy starts.
+          # Surge first and cut over on Envoy /ready.
           - target:
               kind: Deployment
               name: "supersonic-envoy"
