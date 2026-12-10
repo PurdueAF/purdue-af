@@ -781,3 +781,26 @@ def test_pod_requests_default_to_limits_and_include_the_sidecar(monkeypatch):
 )
 def test_quantity(monkeypatch, text, value):
     assert load_unstubbed(monkeypatch)["quantity"](text) == value
+
+
+async def test_refusal_names_memory_in_the_form_units_and_skips_empty_offers(
+    monkeypatch,
+):
+    # KubeSpawner turns the form's "16G" into 16 GiB in bytes.
+    ns = load(monkeypatch)
+    set_free(ns, {SLICE: 7, FULL: 0, T4: 0})
+    nodes = {
+        "g001": {"cpu": 126, "memory": 500 * GIB, SLICE: 7},
+        "b001": {"cpu": 254, "memory": 500 * GIB},
+    }
+    set_room(ns, nodes, capacity=nodes)
+
+    with pytest.raises(ns["NoNodeFitsError"]) as refused:
+        await ns["refuse_gpu_spawn_if_unavailable"](
+            fake_spawner(), session_pod(128, 16 * GIB, {SLICE: 1})
+        )
+
+    message = str(refused.value)
+    assert "128 CPUs, 16 GB of memory and 1 A100 GPU slice (5GB)" in message
+    assert "a node has at most 126 CPUs." in message
+    assert "at most 0" not in message

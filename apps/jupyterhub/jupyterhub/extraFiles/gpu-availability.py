@@ -305,7 +305,7 @@ def _describe(resource: str, amount: float) -> str:
     if resource == "cpu":
         return f"{amount:.0f} CPUs"
     if resource == "memory":
-        return f"{amount / 1e9:.0f} GB of memory"
+        return f"{amount / 2**30:.0f} GB of memory"
     flavor = GPU_FLAVORS.get(resource, resource)
     return f"{amount:g} {flavor.replace('s (', ' (') if amount == 1 else flavor}"
 
@@ -321,9 +321,10 @@ def _largest_alongside(
             (room.get(resource, 0) for room in nodes.values() if _fits(rest, room)),
             default=None,
         )
-        if best is not None and best < amount:
+        # None of it beside the rest says nothing the other shortfalls don't.
+        if best is not None and 0 < best < amount:
             shown = int(best) if resource != "memory" else best
-            shortfalls.append("at most " + _describe(resource, max(shown, 0)))
+            shortfalls.append("at most " + _describe(resource, shown))
     return shortfalls
 
 
