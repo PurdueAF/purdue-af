@@ -1,6 +1,6 @@
-# Sessions reach the gateway, and users' Ray clusters hear from the gateway and,
-# through the NetworkPolicy KubeRay writes for each (raycluster.yaml), from their own pods.
-# The namespace's own np-default, outside this repository, admits its other pods to both.
+# Sessions reach the gateway, and users' Ray clusters hear from the gateway, the KubeRay
+# operator and, through the NetworkPolicy KubeRay writes for each (raycluster.yaml), their own pods.
+# On Geddes the namespace's own np-default, outside this repository, admits its other pods to both; Geddes2 has none.
 # Kubelet probes come from the node host IP, which NetworkPolicy does not block under Calico.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -63,5 +63,13 @@ spec:
         # Ray Client, and the dashboard the gateway asks about the head and its tasks
         - protocol: TCP
           port: 10001
+        - protocol: TCP
+          port: 8265
+    - from:
+        # KubeRay follows a RayJob on its head's dashboard, and fails the job when it stays unreachable.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kuberay-operator
+      ports:
         - protocol: TCP
           port: 8265

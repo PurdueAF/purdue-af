@@ -23,7 +23,7 @@ says.
 | `deployment.yaml`    | The gateway pod: the stock Ray image, with the files above from the `ray-train-gateway` ConfigMap and the workload accounts' declarations from `af-accounts` |
 | `service.yaml`       | `ray-train-gateway:10001` for Ray Client and `:8265` for the Jobs API, the addresses notebooks connect to; `ray-train-gateway-metrics:9090`, which both Prometheus instances scrape for `ray_train_job_owner`, the owner of each job's cluster, and `ray_train_nrp_job_gpus` and `ray_train_nrp_job_gpu_utilization`, the user, GPUs and GPU utilization of each job on NRP |
 | `rbac.yaml`          | What the gateway may do to each kind of object |
-| `networkpolicy.yaml` | Admits sessions to the gateway, Rancher Prometheus to its metrics, and the gateway to users' clusters; the namespace's own `np-default` admits its other pods, a workload account's among them, to both |
+| `networkpolicy.yaml` | Admits sessions to the gateway, Rancher Prometheus to its metrics, and the gateway and the KubeRay operator to users' clusters; on Geddes the namespace's own `np-default` admits its other pods, a workload account's among them, to both |
 
 The session side is in the Hub config:
 [`extraFiles/ray-train.py`](../jupyterhub/jupyterhub/extraFiles/ray-train.py)
