@@ -710,7 +710,10 @@ async def test_spawn_allowed_when_node_room_unknown(monkeypatch):
 
 
 async def test_node_room_subtracts_requests_and_reserve(monkeypatch):
+    monkeypatch.setenv("NODE_RESERVE_CPU", "1500m")
+    monkeypatch.setenv("NODE_RESERVE_MEMORY", "3584Mi")
     ns = load_unstubbed(monkeypatch)
+    assert ns["NODE_RESERVE"] == {"cpu": 1.5, "memory": 3.5 * GIB}
     answers = {
         ns["NODE_ALLOC_QUERY"]: [
             ({"node": "g001", "resource": "cpu"}, 64.0),

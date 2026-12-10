@@ -69,8 +69,6 @@ SPAWN_UNSCHEDULABLE = Counter(
 )
 
 FIT_METRICS = {"cpu": "cpu", "memory": "memory", **GPU_METRICS}
-# Requests of pods outside cms, which the AF Prometheus does not keep (DaemonSets).
-NODE_RESERVE = {"cpu": 2.0, "memory": 4 * 2**30}
 _UNITS: dict[str, float] = {
     "m": 1e-3,
     **{s: 1000**i for i, s in enumerate("kMGTPE", 1)},
@@ -241,6 +239,13 @@ def quantity(value: Any) -> float:
     text = str(value)
     number = text.rstrip("kKMGTPEim")
     return float(number) * _UNITS.get(text[len(number) :], 1)
+
+
+# What pods outside cms request on each AF node; the AF Prometheus keeps no such series.
+NODE_RESERVE = {
+    "cpu": quantity(os.environ.get("NODE_RESERVE_CPU", "0")),
+    "memory": quantity(os.environ.get("NODE_RESERVE_MEMORY", "0")),
+}
 
 
 def _requests_of(resources: Any) -> dict[str, Any]:
