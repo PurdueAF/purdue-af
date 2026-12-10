@@ -256,7 +256,9 @@ def test_the_gateway_never_reads_a_secret():
     assert binding["subjects"][0]["name"] == gateway_pod()["spec"]["serviceAccountName"]
 
 
-def test_only_sessions_reach_the_gateway_and_only_the_gateway_reaches_clusters(gateway):
+def test_only_sessions_reach_the_gateway_and_only_the_gateway_and_kuberay_reach_clusters(
+    gateway,
+):
     policies = {
         p["metadata"]["name"]: p["spec"] for p in load_all(APP / "networkpolicy.yaml")
     }
@@ -298,7 +300,7 @@ def test_only_sessions_reach_the_gateway_and_only_the_gateway_reaches_clusters(g
 
     clusters = policies["ray-train-clusters"]
     assert clusters["podSelector"]["matchLabels"].items() <= cluster_labels.items()
-    (rule,) = clusters["ingress"]
+    rule, operator = clusters["ingress"]
     dashboard = int(gateway.head_url("c").rsplit(":", 1)[1])
     assert rule["ports"] == [
         {"protocol": "TCP", "port": gateway.CLIENT_PORT},
@@ -306,6 +308,11 @@ def test_only_sessions_reach_the_gateway_and_only_the_gateway_reaches_clusters(g
     ]
     assert rule["from"] == [
         {"podSelector": {"matchLabels": admitted["podSelector"]["matchLabels"]}}
+    ]
+    # KubeRay fails a RayJob whose head's dashboard it cannot reach.
+    assert operator["ports"] == [{"protocol": "TCP", "port": dashboard}]
+    assert operator["from"] == [
+        {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "kuberay-operator"}}}
     ]
 
 
