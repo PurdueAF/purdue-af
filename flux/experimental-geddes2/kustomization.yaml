@@ -18,7 +18,7 @@ resources:
   - ../../apps/servicex/servicex-eos/helmrelease.yaml
   - ../../apps/servicex/servicex-eos/secrets.yaml
 
-  - ../../apps/sonic/supersonic/helmrepo.yaml
+  - ../../apps/sonic/supersonic/gitrepo.yaml
   - ../../apps/sonic/supersonic/helmrelease.yaml
   - ../../apps/sonic/supersonic-af/helmrelease.yaml
   - ../../apps/sonic/model-manager/helmrelease.yaml
