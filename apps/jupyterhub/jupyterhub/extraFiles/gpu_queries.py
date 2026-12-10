@@ -1,5 +1,5 @@
-"""GPU availability queries shared by the Hub's profile form and the agentic
-interface, so the two never disagree about how many GPUs are free.
+"""Availability queries shared by the Hub's profile form and spawn gate and the
+agentic interface, so they never disagree about how many GPUs are free.
 
 Pure constants: importable as a module (``import gpu_queries``) and harmless
 when z2jh execs it as a config snippet alongside the others.
@@ -13,6 +13,8 @@ for a session.
 """
 
 PREEMPTIBLE_PRIORITY_CLASS = "medium-priority-preemptible"
+# Every class a session preempts: Ray's extra workers, Dask burst workers, krab.
+SESSION_PREEMPTS = (PREEMPTIBLE_PRIORITY_CLASS, "low-priority-preemptible")
 
 GPU_METRICS = {
     "nvidia.com/mig-1g.5gb": "nvidia_com_mig_1g_5gb",
@@ -33,15 +35,21 @@ ALLOC_QUERY = (
     "sum by (resource) ("
     "kube_node_status_allocatable{" + _GPU_RESOURCE + "}" + _NODE_SCOPE + ")"
 )
-# Finished pods keep their request series; count only Pending and Running.
-_REQUESTED = (
-    "kube_pod_container_resource_requests{"
-    + _GPU_RESOURCE
-    + "}"
-    + _NODE_SCOPE
-    + " * on (namespace, pod) group_left() (max by (namespace, pod) "
-    '(kube_pod_status_phase{phase=~"Pending|Running"}) == bool 1)'
-)
+
+
+def _requested(resource: str) -> str:
+    # Finished pods keep their request series; count only Pending and Running.
+    return (
+        "kube_pod_container_resource_requests{"
+        + resource
+        + "}"
+        + _NODE_SCOPE
+        + " * on (namespace, pod) group_left() (max by (namespace, pod) "
+        '(kube_pod_status_phase{phase=~"Pending|Running"}) == bool 1)'
+    )
+
+
+_REQUESTED = _requested(_GPU_RESOURCE)
 _PREEMPTIBLE = 'kube_pod_info{priority_class="' + PREEMPTIBLE_PRIORITY_CLASS + '"}'
 USED_QUERY = (
     "sum by (resource) (("
@@ -57,4 +65,18 @@ PREEMPTIBLE_QUERY = (
     + " * on (namespace, pod) group_left() group by (namespace, pod) ("
     + _PREEMPTIBLE
     + "))"
+)
+
+# Per node, what a session can be scheduled on: allocatable, and what pods it cannot preempt request.
+_FIT_RESOURCE = 'resource=~"cpu|memory|nvidia_com_(mig_.+|gpu)"'
+NODE_ALLOC_QUERY = (
+    "sum by (node, resource) ("
+    "kube_node_status_allocatable{" + _FIT_RESOURCE + "}" + _NODE_SCOPE + ")"
+)
+NODE_USED_QUERY = (
+    "sum by (node, resource) (("
+    + _requested(_FIT_RESOURCE)
+    + ') unless on (namespace, pod) kube_pod_info{priority_class=~"'
+    + "|".join(SESSION_PREEMPTS)
+    + '"})'
 )

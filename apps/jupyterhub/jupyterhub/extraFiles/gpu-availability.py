@@ -1,7 +1,8 @@
-"""Live GPU counts on the profile form, and refusal of GPU spawns that cannot run.
+"""Live GPU counts on the profile form, and refusal of spawns that cannot run:
+a GPU flavor in use everywhere, or requests no single node has room for.
 
-If Prometheus is unreachable the form keeps its static labels and GPU spawns
-are allowed.
+If Prometheus is unreachable the form keeps its static labels and spawns are
+allowed.
 """
 
 import asyncio
@@ -34,7 +35,11 @@ _CONFIG_D = "/usr/local/etc/jupyterhub/jupyterhub_config.d"
 if _CONFIG_D not in sys.path:
     sys.path.insert(0, _CONFIG_D)
 from gpu_queries import ALLOC_QUERY as _ALLOC_QUERY  # noqa: E402
-from gpu_queries import GPU_METRICS  # noqa: E402
+from gpu_queries import (  # noqa: E402
+    GPU_METRICS,
+    NODE_ALLOC_QUERY,
+    NODE_USED_QUERY,
+)
 from gpu_queries import NODES_QUERY as _NODES_QUERY  # noqa: E402
 from gpu_queries import USED_QUERY as _USED_QUERY  # noqa: E402
 
@@ -55,6 +60,21 @@ GPU_SPAWN_REFUSED = Counter(
     registry=REGISTRY,
 )
 
+# reason="too_large": no node could hold it even empty; "busy": none has room now.
+SPAWN_UNSCHEDULABLE = Counter(
+    "purdue_af_hub_spawn_unschedulable_total",
+    "Spawns refused because no single node fits their requests",
+    ["reason"],
+    registry=REGISTRY,
+)
+
+FIT_METRICS = {"cpu": "cpu", "memory": "memory", **GPU_METRICS}
+_UNITS: dict[str, float] = {
+    "m": 1e-3,
+    **{s: 1000**i for i, s in enumerate("kMGTPE", 1)},
+}
+_UNITS.update({s + "i": 1024**i for i, s in enumerate("KMGTPE", 1)})
+
 
 def idle_note(services: Any) -> str | None:
     """The form's note on GPU choices, from the gpu-culler's own --timeout."""
@@ -69,16 +89,24 @@ def idle_note(services: Any) -> str | None:
 IDLE_NOTE = idle_note(c.JupyterHub.services)
 
 
-async def _prom_query(query: str) -> dict[str, float]:
-    """Instant PromQL query -> {resource label: value}. Raises on failure."""
+async def _prom_samples(query: str) -> list[tuple[dict[str, str], float]]:
+    """Instant PromQL query -> [(labels, value)]. Raises on failure."""
     url = f"{PROMETHEUS_URL}/api/v1/query?" + urlencode({"query": query})
     response = await AsyncHTTPClient().fetch(
         url, connect_timeout=PROMETHEUS_TIMEOUT, request_timeout=PROMETHEUS_TIMEOUT
     )
     payload = json.loads(response.body)
-    return {
-        sample["metric"].get("resource"): float(sample["value"][1])
+    return [
+        (sample["metric"], float(sample["value"][1]))
         for sample in payload["data"]["result"]
+    ]
+
+
+async def _prom_query(query: str) -> dict[str, float]:
+    """Instant PromQL query -> {resource label: value}. Raises on failure."""
+    return {
+        labels.get("resource", ""): value
+        for labels, value in await _prom_samples(query)
     }
 
 
@@ -202,6 +230,140 @@ class GPUsUnavailableError(Exception):
     """Aborts a spawn that requests an exhausted GPU flavor."""
 
 
+class NoNodeFitsError(Exception):
+    """Aborts a spawn that no single node has room for."""
+
+
+def quantity(value: Any) -> float:
+    """A Kubernetes quantity ("64", "500m", "32G", "256Mi") as a number."""
+    text = str(value)
+    number = text.rstrip("kKMGTPEim")
+    return float(number) * _UNITS.get(text[len(number) :], 1)
+
+
+# What pods outside cms request on each AF node; the AF Prometheus keeps no such series.
+NODE_RESERVE = {"cpu": 2.0, "memory": 4 * 2**30}
+
+
+def _requests_of(resources: Any) -> dict[str, Any]:
+    """A container's requests, defaulted from its limits as the API server does."""
+    if isinstance(resources, dict):
+        limits, requests = resources.get("limits"), resources.get("requests")
+    else:
+        limits = getattr(resources, "limits", None)
+        requests = getattr(resources, "requests", None)
+    return {**(limits or {}), **(requests or {})}
+
+
+def pod_requests(pod: Any) -> dict[str, float]:
+    """{k8s resource: amount} the scheduler fits the pod by, for FIT_METRICS only."""
+    total: dict[str, float] = {}
+    for container in pod.spec.containers:
+        for resource, amount in _requests_of(container.resources).items():
+            if resource in FIT_METRICS:
+                total[resource] = total.get(resource, 0) + quantity(amount)
+    return {resource: amount for resource, amount in total.items() if amount > 0}
+
+
+async def node_room() -> (
+    tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]] | None
+):
+    """({node: allocatable}, {node: free}) per k8s resource; None when unknown.
+
+    Free counts what preemptible pods hold, and both leave NODE_RESERVE out.
+    """
+    try:
+        allocatable, used = await asyncio.gather(
+            _prom_samples(NODE_ALLOC_QUERY), _prom_samples(NODE_USED_QUERY)
+        )
+    except Exception as exc:
+        log.warning("[node-fit] Prometheus query failed: %s", exc)
+        return None
+    resource_of = {metric: resource for resource, metric in FIT_METRICS.items()}
+    capacity: dict[str, dict[str, float]] = {}
+    for labels, value in allocatable:
+        if resource := resource_of.get(labels.get("resource", "")):
+            reserve = NODE_RESERVE.get(resource, 0)
+            capacity.setdefault(labels["node"], {})[resource] = value - reserve
+    if not capacity:
+        log.warning("[node-fit] no allocatable series in Prometheus")
+        return None
+    free = {node: dict(room) for node, room in capacity.items()}
+    for labels, value in used:
+        resource = resource_of.get(labels.get("resource", ""))
+        if resource and labels.get("node") in free:
+            room = free[labels["node"]]
+            room[resource] = room.get(resource, 0) - value
+    return capacity, free
+
+
+def _fits(need: dict[str, float], room: dict[str, float]) -> bool:
+    return all(room.get(resource, 0) >= amount for resource, amount in need.items())
+
+
+def _describe(resource: str, amount: float) -> str:
+    if resource == "cpu":
+        return f"{amount:.0f} CPUs"
+    if resource == "memory":
+        return f"{amount / 1e9:.0f} GB of memory"
+    flavor = GPU_FLAVORS.get(resource, resource)
+    return f"{amount:g} {flavor.replace('s (', ' (') if amount == 1 else flavor}"
+
+
+def _largest_alongside(
+    need: dict[str, float], nodes: dict[str, dict[str, float]]
+) -> list[str]:
+    """For each resource short everywhere: the most of it a node with the rest offers."""
+    shortfalls = []
+    for resource, amount in need.items():
+        rest = {r: a for r, a in need.items() if r != resource}
+        best = max(
+            (room.get(resource, 0) for room in nodes.values() if _fits(rest, room)),
+            default=None,
+        )
+        if best is not None and best < amount:
+            shown = int(best) if resource != "memory" else best
+            shortfalls.append("at most " + _describe(resource, max(shown, 0)))
+    return shortfalls
+
+
+async def refuse_spawn_no_node_fits(spawner: Any, pod: Any) -> None:
+    """Refuse a spawn the scheduler would leave Pending: no node fits all of it."""
+    need = pod_requests(pod)
+    if not need:
+        return
+    room = await node_room()
+    if room is None:
+        spawner.log.warning("[node-fit] node room unknown, allowing spawn")
+        return
+    capacity, free = room
+    if any(_fits(need, node) for node in free.values()):
+        return
+    *most, last = (_describe(r, a) for r, a in need.items())
+    asked = f"{', '.join(most)} and {last}" if most else last
+    too_large = not any(_fits(need, node) for node in capacity.values())
+    reason = "too_large" if too_large else "busy"
+    SPAWN_UNSCHEDULABLE.labels(reason=reason).inc()
+    spawner.log.info(
+        "[node-fit] refused %s (%s): asked %s", _spawner_key(spawner), reason, need
+    )
+    shortfalls = _largest_alongside(need, capacity if too_large else free)
+    offer = (
+        f" With the rest of the request, a node has {', or '.join(shortfalls)}."
+        if shortfalls
+        else ""
+    )
+    if too_large:
+        raise NoNodeFitsError(
+            f"No node of the facility is large enough for {asked}.{offer} "
+            "Please start a smaller session."
+        )
+    raise NoNodeFitsError(
+        f"No node has {asked} free right now.{offer} "
+        "Please start a smaller session, or try again later."
+    )
+
+
 def hide_gpus_from_pod(pod: Any) -> Any:
     """Inject NVIDIA_VISIBLE_DEVICES=void into every container of a 0-GPU pod.
 
@@ -223,6 +385,7 @@ async def refuse_gpu_spawn_if_unavailable(spawner: Any, pod: Any) -> Any:
     that bypass the form (e.g. the REST API / agentic interface). It also
     hides node GPUs from sessions that did not request any (see
     hide_gpus_from_pod), and gives sessions that did the GPU_RUNTIME_CLASS.
+    Every spawn then has to fit on one node (refuse_spawn_no_node_fits).
     """
     requested: dict[str, int] = {}
     any_gpu = False
@@ -235,10 +398,12 @@ async def refuse_gpu_spawn_if_unavailable(spawner: Any, pod: Any) -> Any:
                 requested[resource] = requested.get(resource, 0) + int(amount)
     if not any_gpu:
         hide_gpus_from_pod(pod)
+        await refuse_spawn_no_node_fits(spawner, pod)
         return pod
     if GPU_RUNTIME_CLASS:
         pod.spec.runtime_class_name = GPU_RUNTIME_CLASS
     if not requested:
+        await refuse_spawn_no_node_fits(spawner, pod)
         return pod
 
     # Release this spawner's earlier reservation, or a cancel-and-retry is refused.
@@ -270,6 +435,7 @@ async def refuse_gpu_spawn_if_unavailable(spawner: Any, pod: Any) -> Any:
             "Please start a session without a GPU, or try again later."
         )
 
+    await refuse_spawn_no_node_fits(spawner, pod)
     _recent_grants.extend(
         (time.monotonic(), resource, owner)
         for resource, amount in requested.items()
