@@ -154,19 +154,22 @@ spec:
                         nodes = (await self.core_client.list_node(label_selector=selector)).items
                         nodes = [n for n in nodes if not n.spec.unschedulable and all(tolerated(t, tolerations) for t in n.spec.taints or [])]
                         placed = {n.metadata.name: {} for n in nodes}
-                        waiting = {}
+                        waiting = []
                         pods = await self.core_client.list_pod_for_all_namespaces(field_selector="status.phase!=Succeeded,status.phase!=Failed")
                         for p in pods.items:
-                            # This namespace's pods not yet on a node, such as a cluster's floor workers just created, will take room too.
-                            into = placed.get(p.spec.node_name) if p.spec.node_name else waiting if p.metadata.namespace == namespace else None
-                            for name, amount in requested(p).items() if into is not None else ():
-                                into[name] = into.get(name, 0) + amount
-                        fits = 0
-                        for node in nodes:
-                            free = {name: quantity(node.status.allocatable[name]) * NODE_FILL - placed[node.metadata.name].get(name, 0) for name in asked if name in node.status.allocatable}
-                            fits += max(0, int(min((free[name] // asked[name] for name in free), default=0)))
-                        fits -= int(max((-(-waiting.get(name, 0) // asked[name]) for name in asked), default=0))
-                        count = min(count, max(0, fits))
+                            if p.spec.node_name in placed:
+                                for name, amount in requested(p).items():
+                                    placed[p.spec.node_name][name] = placed[p.spec.node_name].get(name, 0) + amount
+                            elif not p.spec.node_name and p.metadata.namespace == namespace:
+                                waiting.append(requested(p))
+                        room = {node.metadata.name: {name: quantity(node.status.allocatable[name]) * NODE_FILL - placed[node.metadata.name].get(name, 0) for name in asked if name in node.status.allocatable} for node in nodes}
+                        # This namespace's pods not yet on a node, such as a cluster's floor workers just created, take room on the first node they fit; one that fits nowhere takes none.
+                        for need in waiting:
+                            free = next((free for free in room.values() if all(free.get(name, 0) >= need.get(name, 0) for name in free)), None)
+                            for name in free or ():
+                                free[name] -= need.get(name, 0)
+                        fits = sum(max(0, int(min((free[name] // asked[name] for name in free), default=0))) for free in room.values())
+                        count = min(count, fits)
                         asked = {f"{kind}.{name}": quantity(amount) for kind in ("requests", "limits") for name, amount in resources.get(kind, {}).items()}
                         asked |= {"pods": 1, **{name: asked[f"requests.{name}"] for name in ("cpu", "memory") if f"requests.{name}" in asked}}
                         for status in (quota.status for quota in (await self.core_client.list_namespaced_resource_quota(namespace)).items):

@@ -256,6 +256,14 @@ async def test_pods_waiting_for_a_node_take_room(launch):
     assert created == [(None, 0), (preemptible, 70)]
 
 
+async def test_a_waiting_pod_that_fits_nowhere_takes_no_room(launch):
+    floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
+    nodes = [node(40 / launch["NODE_FILL"], 1000), node(40 / launch["NODE_FILL"], 1000)]
+    pods = [(None, "cms", {"cpu": "60"}), (None, "cms", {"cpu": "10"})]
+    created, *_ = await scale_up(launch, 1, floor, 0, 100, nodes=nodes, pods=pods)
+    assert created == [(None, 0), (preemptible, 70)]
+
+
 @pytest.mark.parametrize(
     "excluded",
     [
