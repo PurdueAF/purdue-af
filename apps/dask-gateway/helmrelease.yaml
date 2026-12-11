@@ -115,7 +115,7 @@ spec:
                     FLOOR_WORKERS = 100
                     FLOOR_CORES = 100
                     FLOOR_MEMORY = 600 * 2**30
-                    QUOTA_RESERVE = 0.15
+                    NODE_FILL = 0.95
                     PREEMPTIBLE = "low-priority-preemptible"
                     UNITS = {"": 1, "m": 1e-3, **{s: 1000**i for i, s in enumerate("kMGTPE", 1)}, **{s + "i": 1024**i for i, s in enumerate("KMGTPE", 1)}}
                     # Cluster keys are "<namespace>.<name>", so the heartbeat names no cluster.
@@ -131,15 +131,47 @@ spec:
                         number = str(text).rstrip("kKMGTPEmi")
                         return float(number) * UNITS[str(text)[len(number):]]
 
+                    def requested(pod):
+                        totals = {}
+                        for container in pod.spec.containers:
+                            for name, amount in ((container.resources and container.resources.requests) or {}).items():
+                                totals[name] = totals.get(name, 0) + quantity(amount)
+                        return totals
+
+                    def tolerated(taint, tolerations):
+                        return taint.effect not in ("NoSchedule", "NoExecute") or any(
+                            t.get("operator") == "Exists" and t.get("key") in (None, taint.key)
+                            or t.get("key") == taint.key and t.get("value") == taint.value
+                            for t in tolerations
+                        )
+
                     async def burst_room(self, namespace, pod, count):
-                        """How many of `count` such pods the namespace quotas take with the reserve left free."""
+                        """How many of `count` such pods fit on the nodes they may run on, each node filled to NODE_FILL, and in the namespace quotas."""
                         resources = pod["spec"]["containers"][0]["resources"]
+                        asked = {name: quantity(amount) for name, amount in resources["requests"].items()}
+                        selector = ",".join(f"{k}={v}" for k, v in pod["spec"].get("nodeSelector", {}).items())
+                        tolerations = pod["spec"].get("tolerations", [])
+                        nodes = (await self.core_client.list_node(label_selector=selector)).items
+                        nodes = [n for n in nodes if not n.spec.unschedulable and all(tolerated(t, tolerations) for t in n.spec.taints or [])]
+                        placed = {n.metadata.name: {} for n in nodes}
+                        waiting = {}
+                        pods = await self.core_client.list_pod_for_all_namespaces(field_selector="status.phase!=Succeeded,status.phase!=Failed")
+                        for p in pods.items:
+                            # This namespace's pods not yet on a node, such as a cluster's floor workers just created, will take room too.
+                            into = placed.get(p.spec.node_name) if p.spec.node_name else waiting if p.metadata.namespace == namespace else None
+                            for name, amount in requested(p).items() if into is not None else ():
+                                into[name] = into.get(name, 0) + amount
+                        fits = 0
+                        for node in nodes:
+                            free = {name: quantity(node.status.allocatable[name]) * NODE_FILL - placed[node.metadata.name].get(name, 0) for name in asked if name in node.status.allocatable}
+                            fits += max(0, int(min((free[name] // asked[name] for name in free), default=0)))
+                        fits -= int(max((-(-waiting.get(name, 0) // asked[name]) for name in asked), default=0))
+                        count = min(count, max(0, fits))
                         asked = {f"{kind}.{name}": quantity(amount) for kind in ("requests", "limits") for name, amount in resources.get(kind, {}).items()}
-                        asked["pods"] = 1
-                        quotas = await self.core_client.list_namespaced_resource_quota(namespace)
-                        for status in (quota.status for quota in quotas.items):
+                        asked |= {"pods": 1, **{name: asked[f"requests.{name}"] for name in ("cpu", "memory") if f"requests.{name}" in asked}}
+                        for status in (quota.status for quota in (await self.core_client.list_namespaced_resource_quota(namespace)).items):
                             for resource in asked.keys() & status.hard.keys():
-                                free = quantity(status.hard[resource]) * (1 - QUOTA_RESERVE) - quantity(status.used.get(resource, 0))
+                                free = quantity(status.hard[resource]) - quantity(status.used.get(resource, 0))
                                 count = min(count, max(0, int(free // asked[resource])))
                         return count
 

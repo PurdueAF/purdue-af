@@ -80,11 +80,15 @@ async def scale_up(
     failing=(),
     worker_gib=1,
     quotas=(),
+    nodes=None,
+    pods=(),
 ):
     """The (priority class, pod count) batches a scale-up by `count` creates,
     whether it failed, and the creations the cluster still expects to see.
 
-    `quotas` are the (hard, used) of the namespace's ResourceQuotas.
+    `quotas` are the (hard, used) of the namespace's ResourceQuotas; `nodes` the
+    (allocatable, taints, unschedulable) of the worker nodes, one large free node
+    by default; `pods` the (node, namespace, requests) of every live pod.
     """
     burst = {"priorityClassName": launch["PREEMPTIBLE"]}
     live = [{}] * floor_live + [burst] * burst_live
@@ -101,8 +105,45 @@ async def scale_up(
             items=[types.SimpleNamespace(status=status) for status in statuses]
         )
 
+    if nodes is None:
+        nodes = [({"cpu": "100000", "memory": "100000Gi"}, None, False)]
+
+    async def list_node(label_selector):
+        assert label_selector == "af=true"
+        return types.SimpleNamespace(
+            items=[
+                types.SimpleNamespace(
+                    metadata=types.SimpleNamespace(name=str(i)),
+                    spec=types.SimpleNamespace(unschedulable=off, taints=taints),
+                    status=types.SimpleNamespace(allocatable=allocatable),
+                )
+                for i, (allocatable, taints, off) in enumerate(nodes)
+            ]
+        )
+
+    async def list_pod_for_all_namespaces(field_selector):
+        assert field_selector == "status.phase!=Succeeded,status.phase!=Failed"
+        return types.SimpleNamespace(
+            items=[
+                types.SimpleNamespace(
+                    metadata=types.SimpleNamespace(namespace=namespace),
+                    spec=types.SimpleNamespace(
+                        node_name=node,
+                        containers=[
+                            types.SimpleNamespace(
+                                resources=types.SimpleNamespace(requests=requests)
+                            )
+                        ],
+                    ),
+                )
+                for node, namespace, requests in pods
+            ]
+        )
+
     controller.core_client = types.SimpleNamespace(
-        list_namespaced_resource_quota=list_namespaced_resource_quota
+        list_namespaced_resource_quota=list_namespaced_resource_quota,
+        list_node=list_node,
+        list_pod_for_all_namespaces=list_pod_for_all_namespaces,
     )
     info = types.SimpleNamespace(
         running=set(names[::2]), pending=set(names[1::2]), creates=count
@@ -110,7 +151,11 @@ async def scale_up(
     resources = {"cpu": f"{worker_cores:.3f}", "memory": str(int(worker_gib * GIB))}
     pod = {
         "spec": {
-            "containers": [{"resources": {"requests": resources, "limits": resources}}]
+            "nodeSelector": {"af": "true"},
+            "tolerations": [
+                {"key": "dedicated", "value": "af", "effect": "NoSchedule"}
+            ],
+            "containers": [{"resources": {"requests": resources, "limits": resources}}],
         }
     }
     failed = await controller.batch_create_pods(info, "cms", pod, count)
@@ -166,54 +211,110 @@ async def test_a_failed_tier_requeues_the_cluster(launch, tier):
     assert failed
 
 
-async def test_burst_leaves_the_quota_reserve_free(launch):
+def node(cpu, gib, taints=None, unschedulable=False):
+    return ({"cpu": str(cpu), "memory": f"{gib}Gi"}, taints, unschedulable)
+
+
+async def test_burst_fills_each_node_to_its_limit(launch):
     floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
-    room = int(100 * (1 - launch["QUOTA_RESERVE"]) - 39.5)
-    quota = (
-        {"requests.memory": "100Gi", "persistentvolumeclaims": "1"},
-        {"requests.memory": "39.5Gi"},
-    )
+    fill = launch["NODE_FILL"]
+    nodes = [node(100, 1000), node(100, 1000)]
+    pods = [("0", "other", {"cpu": "30"}), ("1", "cms", {"cpu": "50.5"})]
+    room = int(100 * fill - 30) + int(100 * fill - 50.5)
     created, failed, expected = await scale_up(
-        launch, 1, floor, 0, room + 5, quotas=[quota]
+        launch, 1, floor, 0, room + 5, nodes=nodes, pods=pods
     )
     assert created == [(None, 0), (preemptible, room)]
     assert failed
     assert expected == room
 
 
-async def test_burst_fits_while_the_reserve_stays_free(launch):
+async def test_a_worker_fits_on_one_node_only(launch):
     floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
-    quota = ({"requests.memory": "100Gi"}, {"requests.memory": "40Gi"})
-    created, failed, expected = await scale_up(launch, 1, floor, 0, 5, quotas=[quota])
+    nodes = [node(100, 1000), node(100, 1000)]
+    pods = [
+        (name, "other", {"cpu": str(100 * launch["NODE_FILL"] - 1.5)}) for name in "01"
+    ]
+    created, *_ = await scale_up(launch, 2, floor, 0, 5, nodes=nodes, pods=pods)
+    assert created == [(None, 0), (preemptible, 0)]
+
+
+async def test_memory_on_the_nodes_bounds_the_burst(launch):
+    floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
+    gib = 4 * 99.5 / launch["NODE_FILL"]
+    created, *_ = await scale_up(
+        launch, 1, floor, 0, 150, worker_gib=4, nodes=[node(1000, gib)]
+    )
+    assert created == [(None, 0), (preemptible, 99)]
+
+
+async def test_pods_waiting_for_a_node_take_room(launch):
+    floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
+    nodes = [node(100 / launch["NODE_FILL"], 1000)]
+    pods = [(None, "cms", {"cpu": "30"}), (None, "other", {"cpu": "50"})]
+    created, *_ = await scale_up(launch, 1, floor, 0, 90, nodes=nodes, pods=pods)
+    assert created == [(None, 0), (preemptible, 70)]
+
+
+@pytest.mark.parametrize(
+    "excluded",
+    [
+        node(
+            100,
+            1000,
+            taints=[types.SimpleNamespace(key="gpu", value="yes", effect="NoSchedule")],
+        ),
+        node(100, 1000, unschedulable=True),
+    ],
+)
+async def test_nodes_a_worker_cannot_use_give_no_room(launch, excluded):
+    floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
+    created, *_ = await scale_up(launch, 1, floor, 0, 5, nodes=[excluded])
+    assert created == [(None, 0), (preemptible, 0)]
+
+
+async def test_a_tolerated_taint_keeps_the_node(launch):
+    floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
+    taint = types.SimpleNamespace(key="dedicated", value="af", effect="NoSchedule")
+    created, *_ = await scale_up(
+        launch, 1, floor, 0, 5, nodes=[node(100, 1000, taints=[taint])]
+    )
     assert created == [(None, 0), (preemptible, 5)]
-    assert not failed
-    assert expected == 5
 
 
-async def test_guaranteed_workers_are_not_held_to_the_reserve(launch):
+async def test_guaranteed_workers_are_not_held_to_the_nodes(launch):
     preemptible = launch["PREEMPTIBLE"]
-    full = ({"requests.memory": "100Gi"}, {"requests.memory": "100Gi"})
-    created, failed, _ = await scale_up(launch, 1, 0, 0, 10, quotas=[full])
+    created, failed, _ = await scale_up(launch, 1, 0, 0, 10, nodes=[])
     assert created == [(None, 10), (preemptible, 0)]
     assert not failed
 
 
-async def test_no_burst_starts_inside_the_reserve(launch):
+async def test_burst_uses_the_whole_quota(launch):
     floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
-    full = ({"requests.memory": "100Gi"}, {"requests.memory": "104857600Ki"})
-    created, failed, expected = await scale_up(launch, 1, floor, 0, 7, quotas=[full])
-    assert created == [(None, 0), (preemptible, 0)]
+    quota = (
+        {"requests.memory": "100Gi", "persistentvolumeclaims": "1"},
+        {"requests.memory": "90.5Gi"},
+    )
+    created, failed, expected = await scale_up(launch, 1, floor, 0, 15, quotas=[quota])
+    assert created == [(None, 0), (preemptible, 9)]
     assert failed
-    assert expected == 0
+    assert expected == 9
 
 
 @pytest.mark.parametrize(
     "tight",
-    ["requests.cpu", "limits.cpu", "requests.memory", "limits.memory", "pods"],
+    [
+        "requests.cpu",
+        "limits.cpu",
+        "requests.memory",
+        "limits.memory",
+        "pods",
+        "cpu",
+        "memory",
+    ],
 )
 async def test_the_tightest_quota_bounds_the_burst(launch, tight):
     floor, preemptible = launch["FLOOR_CORES"], launch["PREEMPTIBLE"]
-    keep = 1 - launch["QUOTA_RESERVE"]
     worker = {"cpu": 2, "memory": 4 * GIB, "pods": 1}
 
     def quota(*names):
@@ -221,12 +322,12 @@ async def test_the_tightest_quota_bounds_the_burst(launch, tight):
         per = {name: worker[name.split(".")[-1]] for name in names}
         hard = {name: 100 * per[name] for name in names}
         room = {name: 3.5 if name == tight else 50.5 for name in names}
-        used = {name: hard[name] * keep - room[name] * per[name] for name in names}
+        used = {name: hard[name] - room[name] * per[name] for name in names}
         return tuple({n: str(v) for n, v in q.items()} for q in (hard, used))
 
     quotas = [
-        quota("requests.cpu", "limits.cpu", "pods"),
-        quota("requests.memory", "limits.memory"),
+        quota("requests.cpu", "limits.cpu", "pods", "cpu"),
+        quota("requests.memory", "limits.memory", "memory"),
     ]
     created, *_ = await scale_up(launch, 2, floor, 0, 20, worker_gib=4, quotas=quotas)
     assert created == [(None, 0), (preemptible, 3)]
