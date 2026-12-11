@@ -1667,6 +1667,50 @@ async def test_only_the_gpus_past_the_first_are_preemptible(env):
     assert rest["template"] == first["template"]
 
 
+def guaranteed(env, name):
+    """The cluster's workers that keep their GPU."""
+    return sum(
+        group["replicas"]
+        for group in cluster_spec(env, name)["workerGroupSpecs"]
+        if "priorityClassName" not in group["template"]["spec"]
+    )
+
+
+async def test_a_user_holds_one_guaranteed_worker_across_their_jobs(env):
+    first = await submitted(env, gpus="2")
+    second = await submitted(env, gpus="2")
+    assert guaranteed(env, job_cluster(env, first)) == 1
+    assert guaranteed(env, job_cluster(env, second)) == 0
+    assert counts(workers(env, job_cluster(env, second))) == (2, 2, 2)
+
+
+async def test_a_job_beside_the_users_own_cluster_has_no_guaranteed_worker(env):
+    await call(env)
+    assert guaranteed(env, job_cluster(env, await submitted(env))) == 0
+
+
+async def test_another_users_job_keeps_its_guaranteed_worker(env):
+    await submitted(env)
+    other = await submitted(env, token="session-b")
+    assert guaranteed(env, job_cluster(env, other)) == 1
+
+
+async def test_a_job_has_a_guaranteed_worker_once_the_users_other_one_is_gone(env):
+    first = await submitted(env)
+    del env.kube.clusters[job_cluster(env, first)]
+    scraped(env)
+    await call(env)
+    assert guaranteed(env, "ray-train-user-a") == 1
+
+
+async def test_a_cluster_without_a_guaranteed_worker_evicts_no_preemptible_one(env):
+    await submitted(env)
+    scraped(env)
+    env.prometheus.used, env.prometheus.preemptible = 8, 7
+    assert await refused(env) == grpc.StatusCode.RESOURCE_EXHAUSTED
+    assert await call(env, token="session-b", client="client-b") == [b"echo:ping"]
+
+
 async def test_gpu_workers_run_under_the_gpu_runtime_class(env, monkeypatch):
     monkeypatch.setattr(gw, "GPU_RUNTIME_CLASS", "nvidia")
     await call(env, gpus="2")

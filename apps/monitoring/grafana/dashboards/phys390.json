@@ -886,7 +886,7 @@
           "instant": true
         }
       ],
-      "description": "Users' Ray clusters and jobs at Purdue right now, and their running workers. Preemptible workers are those past a cluster's first: a session or another user's first worker takes their GPUs.",
+      "description": "Users' Ray clusters and jobs at Purdue right now, and their running workers. A user keeps the GPU of one worker across all their clusters and jobs, their first; every other worker is preemptible: a session or another user's first worker takes its GPU.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
