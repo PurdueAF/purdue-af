@@ -2032,7 +2032,7 @@
           "instant": true
         }
       ],
-      "description": "Users' Ray clusters and jobs at Purdue right now, and their running workers. Preemptible workers are those past a cluster's first: a session or another user's first worker takes their GPUs.",
+      "description": "Users' Ray clusters and jobs at Purdue right now, and their running workers. A user keeps the GPU of one worker across all their clusters and jobs, their first; every other worker is preemptible: a session or another user's first worker takes its GPU.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -6372,7 +6372,7 @@
           "instant": true
         }
       ],
-      "description": "One row per user's Ray cluster. Waiting workers have no GPU yet. Preemptible GPUs are those of the workers past a cluster's first: a session or another user's first worker takes them. GPUs IDLE: no GPU of the cluster worked in the last 5 minutes; the gateway removes a cluster once it runs no task or job. A user's jobs on NRP are a row of their own; their GPU compute is NRP's GPU utilization.",
+      "description": "One row per user's Ray cluster. Waiting workers have no GPU yet. Preemptible GPUs are those of every worker but the user's first, across all their clusters and jobs: a session or another user's first worker takes them. GPUs IDLE: no GPU of the cluster worked in the last 5 minutes; the gateway removes a cluster once it runs no task or job. A user's jobs on NRP are a row of their own; their GPU compute is NRP's GPU utilization.",
       "transformations": [
         {
           "id": "joinByField",
@@ -7031,7 +7031,7 @@
           "instant": false
         }
       ],
-      "description": "Preemptible workers that left a Ray cluster which itself stayed: the Kubernetes scheduler evicted them for a session or for another cluster's first worker, or their node failed. Each point counts the workers gone since the previous point, a minute at the finest. KubeRay starts a replacement, which waits for a free GPU.",
+      "description": "Preemptible workers that left a Ray cluster which itself stayed: the Kubernetes scheduler evicted them for a session or for another user's first worker, or their node failed. Each point counts the workers gone since the previous point, a minute at the finest. KubeRay starts a replacement, which waits for a free GPU.",
       "fieldConfig": {
         "defaults": {
           "color": {

@@ -336,6 +336,11 @@ class User:
         """The workload account their cluster is of, or "" for a Hub user's."""
         return self.name if self.workload else ""
 
+    @property
+    def holder(self) -> str:
+        """Who holds their clusters and jobs, as holder() reads it off one."""
+        return f"{self.owner}/{self.cluster}"
+
 
 @dataclass(frozen=True)
 class Account:
@@ -617,9 +622,14 @@ def submits(request: web.Request) -> bool:
 
 
 def build_cluster(
-    template: dict[str, Any], user: User, shape: Shape, mix: dict[str, int]
+    template: dict[str, Any],
+    user: User,
+    shape: Shape,
+    mix: dict[str, int],
+    guaranteed: bool = True,
 ) -> dict[str, Any]:
-    """The user's cluster, with `mix` workers of each GPU resource."""
+    """The user's cluster, with `mix` workers of each GPU resource; its first
+    worker is guaranteed if `guaranteed`, and every other one preemptible."""
     cluster = copy.deepcopy(template)
     metadata = cluster["metadata"]
     metadata["name"] = user.cluster
@@ -648,8 +658,7 @@ def build_cluster(
             variables.append({"name": "USER", "value": user.account})
             variables.append({"name": MOST_VARIABLE, "value": shape.workers})
     spec["workerGroupSpecs"] = []
-    # Every worker but the first gives way to pods of the default priority.
-    kept = 1
+    kept = int(guaranteed)
     for flavor in FLAVORS:
         workers = mix.get(flavor.resource, 0)
         for replicas, preemptible in (
@@ -730,11 +739,12 @@ def build_job(
     shape: Shape,
     mix: dict[str, int],
     name: str,
+    guaranteed: bool = True,
 ) -> dict[str, Any]:
     """A RayJob whose cluster is the one build_cluster makes, which waits until
     the gateway sets the jobId of the job it submits, and whose head, with that
     job's logs, goes the idle timeout after the job ends."""
-    cluster = build_cluster(template, user, shape, mix)
+    cluster = build_cluster(template, user, shape, mix, guaranteed)
     cluster["spec"]["authOptions"]["secretName"] = name
     metadata = cluster["metadata"]
     return {
@@ -854,6 +864,22 @@ def held_gpus(cluster: dict[str, Any]) -> dict[str, int]:
                         group.get("replicas", 0)
                     ) * int(limits[flavor.resource])
     return held
+
+
+def holds_guaranteed(cluster: dict[str, Any]) -> bool:
+    """Whether a worker of the cluster is not preemptible."""
+    return any(
+        int(group.get("replicas", 0)) > 0
+        and group["template"]["spec"].get("priorityClassName")
+        != PREEMPTIBLE_PRIORITY_CLASS
+        for group in cluster["spec"].get("workerGroupSpecs") or []
+    )
+
+
+def holder(cluster: dict[str, Any]) -> str:
+    """Whose a cluster is, as User.holder states it: a RayJob's carries its owner's label, a user's own cluster its name."""
+    labels = cluster["metadata"].get("labels") or {}
+    return f"{cluster_owner(cluster)}/{labels.get(OWNER_LABEL, cluster['metadata']['name'])}"
 
 
 def load_template() -> dict[str, Any]:
@@ -1270,7 +1296,8 @@ class Gateway:
         # cluster -> why it was removed before it ever ran, until the user's next one
         self.never_started: dict[str, str] = {}
         # cluster -> the GPUs it was admitted with, and until when they count as taken
-        self.grants: dict[str, tuple[dict[str, int], float]] = {}
+        # cluster -> its GPUs, until when, and the holder whose guaranteed worker it has, or ""
+        self.grants: dict[str, tuple[dict[str, int], float, str]] = {}
         self.admitting = asyncio.Lock()
         self._users: dict[str, tuple[float, User]] = {}
         # user's cluster -> their job that waits for its submission, and the lock that makes one at a time
@@ -1506,11 +1533,11 @@ class Gateway:
     async def start_job(self, user: User, shape: Shape) -> Waiting:
         """Create a RayJob that waits for its job, and return once its head answers."""
         name = job_name(user, new_submission())
-        mix = await self.admit(user, shape, name=name)
+        mix, guaranteed = await self.admit(user, shape, name=name)
         status, created = await self.kube(
             "POST",
             RAYJOBS,
-            build_job(cluster_template(user), user, shape, mix, name),
+            build_job(cluster_template(user), user, shape, mix, name, guaranteed),
         )
         if status != 201:
             self.grants.pop(name, None)
@@ -2448,19 +2475,19 @@ class Gateway:
                         "Your Ray cluster runs other settings, and tasks or jobs: wait for them, or stop them.",
                     )
                 # Before the deletion: a refusal leaves the user the cluster they have.
-                mix = await self.admit(user, shape, held_gpus(cluster))
+                mix, guaranteed = await self.admit(user, shape, held_gpus(cluster))
                 await self.delete(user.cluster)
             else:
-                mix = await self.admit(user, shape)
+                mix, guaranteed = await self.admit(user, shape)
             await self.wait_until_gone(user.cluster)
             cluster = None
         elif cluster is None:
-            mix = await self.admit(user, shape)
+            mix, guaranteed = await self.admit(user, shape)
         if cluster is None:
             status, created = await self.kube(
                 "POST",
                 RAYCLUSTERS,
-                build_cluster(cluster_template(user), user, shape, mix),
+                build_cluster(cluster_template(user), user, shape, mix, guaranteed),
             )
             if status == 201:
                 log.info("created %s", user.cluster)
@@ -2530,12 +2557,14 @@ class Gateway:
         shape: Shape,
         replaced: dict[str, int] | None = None,
         name: str | None = None,
-    ) -> dict[str, int]:
+    ) -> tuple[dict[str, int], bool]:
         """The workers a cluster gets of each GPU resource its shape allows, the
         first of FLAVORS first: as many of those it asks for as have free GPUs,
         or one whose GPU a preemptible worker holds. Refuse one that gets fewer
         than it starts with; `replaced` are the GPUs its predecessor gives back.
-        `name` is a RayJob's, whose cluster it is; the user's own cluster's by default."""
+        `name` is a RayJob's, whose cluster it is; the user's own cluster's by default.
+        Also whether its first worker is guaranteed: only if no other cluster or
+        job of the user's has a guaranteed worker, so that a user holds one at most."""
         name = name or user.cluster
         wanted, least = int(shape.workers), int(shape.least)
         per_worker = int(shape.per_worker)
@@ -2557,7 +2586,18 @@ class Gateway:
                 for c in listing.get("items", [])
             }
             others.pop(name, None)
-            granted = {c: gpus for c, (gpus, _) in self.grants.items() if c != name}
+            granted = {c: g[0] for c, g in self.grants.items() if c != name}
+            guaranteed = not any(
+                holder(c) == user.holder and holds_guaranteed(c)
+                for c in listing.get("items", [])
+                if live(c)
+                and (c["metadata"].get("labels") or {}).get(
+                    "ray.io/originated-from-cr-name", c["metadata"]["name"]
+                )
+                != name
+            ) and not any(
+                g[2] == user.holder for c, g in self.grants.items() if c != name
+            )
             free = await self.free_gpus()
             mix: dict[str, int] = {}
             evicting = None
@@ -2579,8 +2619,8 @@ class Gateway:
                     min(available // per_worker, wanted - sum(mix.values())), 0
                 )
             available = sum(mix.values())
-            if per_worker == 1 and not available and evicting:
-                # One worker, and no more, may evict a preemptible one.
+            if per_worker == 1 and not available and evicting and guaranteed:
+                # One guaranteed worker, and no more, may evict a preemptible one.
                 mix[evicting] = available = 1
             if least > available:
                 log.info(
@@ -2601,12 +2641,19 @@ class Gateway:
                     grpc.StatusCode.RESOURCE_EXHAUSTED,
                     f"Your Ray cluster asks for {least} workers with {gpus} of {shape.memory} GB or more each, and Ray clusters can take {available} more now: {fewer}try again later.",
                 )
-            log.info("admitted %s with %d of %d workers", name, available, wanted)
+            log.info(
+                "admitted %s with %d of %d workers, guaranteed=%s",
+                name,
+                available,
+                wanted,
+                guaranteed,
+            )
             self.grants[name] = (
                 {resource: workers * per_worker for resource, workers in mix.items()},
                 now + GRANT_S,
+                user.holder if guaranteed else "",
             )
-            return mix
+            return mix, guaranteed
 
     async def own_cluster(self, request: web.Request) -> web.Response:
         """The caller's own cluster: read, started in the shape of the headers, or stopped."""
