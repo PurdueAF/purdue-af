@@ -29,6 +29,8 @@ SOURCES = {"af": PROMETHEUS_URL, "cluster": CLUSTER_PROMETHEUS_URL}
 INTERVAL = 6 * 3600
 WINDOW = 3600
 TIMEOUT = 60.0
+ATTEMPTS = 3
+BACKOFF_S = 5.0
 COVERED = {"__name__", *NAMESPACE_LABELS, *IDENTITY_LABELS, *OBJECT_LABELS}
 LEGACY_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 # A prefix after a letter, digit or dot is inside a component's own name
@@ -68,9 +70,22 @@ def checks(label: str) -> list[str]:
 
 # POST: a scoped selector is longer than the Rancher proxy takes in a URL.
 async def _post(client: httpx.AsyncClient, url: str, path: str, **form: str) -> Any:
-    resp = await client.post(f"{url}{path}", data=form, timeout=TIMEOUT)
-    resp.raise_for_status()
-    return resp.json()["data"]
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            resp = await client.post(f"{url}{path}", data=form, timeout=TIMEOUT)
+            if resp.status_code < 500 or attempt == ATTEMPTS:
+                resp.raise_for_status()
+                return resp.json()["data"]
+            failure = f"HTTP {resp.status_code}"
+        except httpx.TransportError as exc:
+            if attempt == ATTEMPTS:
+                raise
+            failure = repr(exc)
+        logger.info(
+            "%s%s failed (%s), attempt %d of %d", url, path, failure, attempt, ATTEMPTS
+        )
+        await asyncio.sleep(BACKOFF_S * attempt)
+    raise AssertionError("unreachable")
 
 
 async def audit(client: httpx.AsyncClient) -> dict[tuple[str, str], int]:
