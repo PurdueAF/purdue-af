@@ -4,7 +4,7 @@ name: CI
 # publishes unless every stage of the same commit succeeded. What publish moves
 # and how releases work: RELEASING.md.
 #
-#   stage 0   checks       ci-checks.yml       lint · unit tests · manifest validation
+#   stage 0   checks       ci-checks.yml       lint · unit tests · manifest validation, beside stages 1-2; ci-ok requires it
 #   stage 1a  pixi-base    ci-pixi-base.yml    pixi/base lock sync + import smoke, before the AF image build
 #   stage 1b  images       ci-images.yml       content-addressed builds, tagged in-<input hash>
 #   stage 1c  pixi-global  ci-pixi-global.yml  pixi/global lock sync + import smoke + integration challenge, inside the AF image
@@ -33,7 +33,6 @@ jobs:
       id-token: write # Codecov OIDC upload
 
   pixi-base:
-    needs: checks
     uses: ./.github/workflows/ci-pixi-base.yml
     permissions:
       contents: write # lockfile commits
