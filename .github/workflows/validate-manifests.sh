@@ -28,6 +28,15 @@ trap 'rm -rf "$workdir"' EXIT
 failed=0
 releases_seen=0
 
+# The slowest step reads only the Prometheus values, so it runs beside the renders.
+alerts_dir="$workdir/alerts-test"
+mkdir "$alerts_dir"
+yq '.serverFiles["alerting_rules.yml"]' apps/monitoring/prometheus/values.yaml >"$alerts_dir/rules.yml"
+yq '.serverFiles["recording_rules.yml"]' apps/monitoring/prometheus/values.yaml >"$alerts_dir/recording.yml"
+cp tests/manifests/alerts.test.yml "$alerts_dir/"
+promtool test rules "$alerts_dir/alerts.test.yml" >"$alerts_dir/log" 2>&1 &
+alerts_pid=$!
+
 # Render a root like kustomize-controller, except that an undeclared variable fails here.
 # The caller's `if` turns errexit off, so each step exits by hand.
 SUBST_DISABLED='.metadata.annotations["kustomize.toolkit.fluxcd.io/substitute"] == "disabled"'
@@ -316,11 +325,11 @@ for values_file in $(git grep -lE "alerting_rules|recording_rules" -- 'apps/**/v
 		fi
 	done
 done
-yq '.serverFiles["alerting_rules.yml"]' apps/monitoring/prometheus/values.yaml >"$workdir/rules.yml"
-yq '.serverFiles["recording_rules.yml"]' apps/monitoring/prometheus/values.yaml >"$workdir/recording.yml"
-cp tests/manifests/alerts.test.yml "$workdir/"
 echo "  promtool test tests/manifests/alerts.test.yml"
-if ! promtool test rules "$workdir/alerts.test.yml"; then
+alerts_ok=1
+wait "$alerts_pid" || alerts_ok=0
+cat "$alerts_dir/log"
+if [[ $alerts_ok -eq 0 ]]; then
 	echo "✗ tests/manifests/alerts.test.yml failed against the alert rules" >&2
 	failed=1
 fi
