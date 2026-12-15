@@ -8,7 +8,7 @@ repos:
         exclude: \.rpm$ # site Slurm clients + OSG certs, vendored on purpose
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       - id: ruff-check # lint (+ import sorting), config in ruff.toml
         args: ["--fix"]
@@ -26,7 +26,7 @@ repos:
       - id: prettier
         name: prettier (JSON/YAML)
         language: node
-        additional_dependencies: ["prettier@3.10.2"]
+        additional_dependencies: ["prettier@3.10.3"]
         entry: prettier --write
         types_or: [json, yaml]
         # Helm templates are Go templates, not YAML.
@@ -89,11 +89,11 @@ repos:
         exclude: ^slurm/
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint-docker
         # Pin the image (the upstream hook defaults to :latest).
-        entry: ghcr.io/hadolint/hadolint:v2.15.1 hadolint
+        entry: ghcr.io/hadolint/hadolint:v2.16.1 hadolint
         # DL3041/DL3008: unpinned dnf/apt package versions —
         # distro archives drop old versions, so pinning breaks rebuilds.
         args:
