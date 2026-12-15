@@ -1,6 +1,6 @@
 name: CI checks
 
-# Stage 0 of ci.yml: the quick gates every later stage waits for.
+# Stage 0 of ci.yml: the quick gates. They run beside the build stages; ci-ok, and so publish, requires them.
 
 on:
   workflow_call:
