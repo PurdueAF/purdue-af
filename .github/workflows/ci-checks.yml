@@ -15,7 +15,7 @@ env:
   # renovate: datasource=github-releases depName=yannh/kubeconform
   KUBECONFORM_VERSION: v0.8.0
   # renovate: datasource=github-releases depName=prometheus/prometheus extractVersion=^v(?<version>.+)$
-  PROMETHEUS_VERSION: 3.16.0 # for promtool
+  PROMETHEUS_VERSION: 3.17.0 # for promtool
 
 jobs:
   check-lint:
@@ -99,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install flux CLI
-        uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
         with:
           version: ${{ env.FLUX_VERSION }}
       - name: Install kubeconform
