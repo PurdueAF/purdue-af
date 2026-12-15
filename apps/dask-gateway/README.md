@@ -12,7 +12,7 @@ as them. How users create and size one:
 | `helmrelease.yaml` | The release: its values from `values.yaml`, the API pod's storage and `af-accounts` mounts, and the controller's launch command, which makes workers past a cluster's floor preemptible, starts those only while their nodes stay below 95% of allocatable CPU and memory and the namespace quotas have room, and serves the `/healthz` its probes read |
 | `values.yaml`      | The chart's values: the schedulers' and workers' pods, and in `gateway.extraConfig` who a request is, the options a cluster takes, whom it runs as, and the cap on a user's active clusters                                                                                                          |
 | `rbac.yaml`        | The controller's read of the namespace's ResourceQuotas, and of the nodes and their pods' requests                                                                                                                                                                                                                                             |
-| `ingress.yaml`     | `dask-gateway.geddes.rcac.purdue.edu`, through the chart's Traefik                                                                                                                                                                                                                                   |
+| `ingress.yaml`     | The clusters' dashboards, public at `/clusters/` on the hub's host, through the chart's Traefik; its API stays on the private address                                                                                                                                                                |
 
 ## Workload accounts
 

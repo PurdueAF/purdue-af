@@ -2,10 +2,14 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: traefik-dask-gateway-ingress
+  annotations:
+    # The dashboard's Bokeh websockets stay open between updates.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
 spec:
   ingressClassName: public
   rules:
-    - host: ${dask_gateway_host:=dask-gateway.geddes.rcac.purdue.edu}
+    - host: ${jupyterhub_host}
       http:
         paths:
           - backend:
@@ -13,5 +17,5 @@ spec:
                 name: traefik-dask-gateway
                 port:
                   number: 80
-            path: /
-            pathType: ImplementationSpecific
+            path: /clusters/
+            pathType: Prefix

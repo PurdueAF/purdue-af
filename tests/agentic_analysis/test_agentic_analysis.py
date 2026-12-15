@@ -303,11 +303,14 @@ def test_task_pods_reach_the_sessions_gateway_from_a_pod_as_their_account():
     )
     (rule,) = ingress["spec"]["rules"]
     (path,) = rule["http"]["paths"]
-    assert path["path"] == "/"
+    assert path["path"] == "/clusters/"
     assert (
         path["backend"]["service"]["name"] == f"traefik-{release['metadata']['name']}"
     )
-    assert env["DASK_GATEWAY__PUBLIC_ADDRESS"] == f"http://{rule['host']}"
+    assert rule["host"] == "${jupyterhub_host}"
+    assert (
+        env["DASK_GATEWAY__PUBLIC_ADDRESS"] == sessions["DASK_GATEWAY__PUBLIC_ADDRESS"]
+    )
     assert env["DASK_GATEWAY__AUTH__TYPE"] == (
         f"{clusters.__name__}.{clusters.AccountAuth.__name__}"
     )
