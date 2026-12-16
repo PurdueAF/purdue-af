@@ -132,14 +132,14 @@ serverFiles:
         static_configs:
           - targets:
               - "pixi-global-sync:9099"
+      # This cluster's own hub, by its Service: the public host's ingress path drops scrapes.
       - job_name: "jupyterhub"
         metrics_path: "/hub/metrics"
-        scheme: https
         authorization:
           credentials_file: /etc/hub-metrics/token
         static_configs:
           - targets:
-              - "${jupyterhub_host}"
+              - "hub:8081"
       - job_name: "kube-state-metrics"
         honor_timestamps: false
         static_configs:
@@ -468,9 +468,8 @@ serverFiles:
               description: >
                 Pods that need an image they have not cached cannot start. See
                 docker/REGISTRY.md for the proxy projects.
-          # Scoped to this cluster's hub: the job's one target is production's host on every cluster.
           - alert: AFHubDown
-            expr: up{job="jupyterhub", instance="${jupyterhub_host}"} == 0
+            expr: up{job="jupyterhub"} == 0
             for: 5m
             labels:
               severity: critical
@@ -484,10 +483,10 @@ serverFiles:
           # The 15 s /hub/login poller reaches the callback whenever CILogon redirects back an error, so this needs no user traffic.
           - alert: AFLoginCallbackFailing
             expr: >
-              sum(increase(jupyterhub_request_duration_seconds_count{job="jupyterhub", instance="${jupyterhub_host}",
+              sum(increase(jupyterhub_request_duration_seconds_count{job="jupyterhub",
                 handler="oauthenticator.oauth2.OAuthCallbackHandler", code="400"}[10m])) > 5
               unless
-              sum(increase(jupyterhub_request_duration_seconds_count{job="jupyterhub", instance="${jupyterhub_host}",
+              sum(increase(jupyterhub_request_duration_seconds_count{job="jupyterhub",
                 handler="oauthenticator.oauth2.OAuthCallbackHandler", code="302"}[10m])) > 0
             for: 5m
             labels:
@@ -536,7 +535,7 @@ serverFiles:
           - alert: AFGpuSessionsPastIdleTimeout
             expr: >
               count(
-                time() - af_session_last_activity_seconds{job="jupyterhub", instance="${jupyterhub_host}"} > 25 * 3600
+                time() - af_session_last_activity_seconds{job="jupyterhub"} > 25 * 3600
                 and on (pod) kube_pod_container_resource_requests{namespace="cms", resource=~"nvidia_com_(mig_.+|gpu)"} > 0
               )
             for: 30m
