@@ -18,8 +18,8 @@ spec:
     substitute:
       cluster_domain: "cms.geddes.rcac.purdue.edu"
       dask_dashboard_address: "https://cms.geddes.rcac.purdue.edu"
-      dask_gateway_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
-      dask_gateway_proxy_host: "traefik-dask-gateway.geddes.rcac.purdue.edu"
+      dask_gateway_host: "traefik-dask-gateway.cms.svc.cluster.local"
+      dask_gateway_proxy_host: "traefik-dask-gateway.cms.svc.cluster.local"
       enable_ingresses: "true"
       gpu_runtime_class: "nvidia"
       namespace: "cms"
