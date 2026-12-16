@@ -7,34 +7,22 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  - name: the hub alert reads this environment's own hub
+  - name: the hub alert fires after five minutes without a scrape
     interval: 1m
     input_series:
-      - series: 'up{job="jupyterhub",instance="${jupyterhub_host}"}'
+      - series: 'up{job="jupyterhub",instance="hub:8081"}'
         values: 0x10
     promql_expr_test:
       - expr: ALERTS{alertname="AFHubDown",alertstate="firing"}
         eval_time: 10m
         exp_samples:
-          - labels: 'ALERTS{alertname="AFHubDown",alertstate="firing",component="access",instance="${jupyterhub_host}",job="jupyterhub",severity="critical"}'
+          - labels: 'ALERTS{alertname="AFHubDown",alertstate="firing",component="access",instance="hub:8081",job="jupyterhub",severity="critical"}'
             value: 1
-
-  - name: another environment's hub does not fire the hub alert
-    interval: 1m
-    input_series:
-      - series: 'up{job="jupyterhub",instance="other.example.org"}'
-        values: 0x10
-      - series: 'up{job="jupyterhub",instance="${jupyterhub_host}"}'
-        values: 1x10
-    alert_rule_test:
-      - alertname: AFHubDown
-        eval_time: 10m
-        exp_alerts: []
 
   - name: a GPU session idle past the culler's timeout fires after 30 minutes
     interval: 5m
     input_series:
-      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="${jupyterhub_host}",username="alice",servername="",pod="purdue-af-7"}'
+      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="hub:8081",username="alice",servername="",pod="purdue-af-7"}'
         values: 0x320
       - series: 'kube_pod_container_resource_requests{namespace="cms",pod="purdue-af-7",container="notebook",resource="nvidia_com_mig_7g_40gb"}'
         values: 1x320
@@ -56,9 +44,9 @@ tests:
   - name: idle sessions without a GPU, and with a limit of 0, stay quiet
     interval: 5m
     input_series:
-      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="${jupyterhub_host}",pod="purdue-af-7"}'
+      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="hub:8081",pod="purdue-af-7"}'
         values: 0x360
-      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="${jupyterhub_host}",pod="purdue-af-8"}'
+      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="hub:8081",pod="purdue-af-8"}'
         values: 0x360
       - series: 'kube_pod_container_resource_requests{namespace="cms",pod="purdue-af-8",resource="nvidia_com_mig_1g_5gb"}'
         values: 0x360
@@ -70,20 +58,8 @@ tests:
   - name: a GPU session in use stays quiet
     interval: 5m
     input_series:
-      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="${jupyterhub_host}",pod="purdue-af-7"}'
+      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="hub:8081",pod="purdue-af-7"}'
         values: 0+300x360
-      - series: 'kube_pod_container_resource_requests{namespace="cms",pod="purdue-af-7",resource="nvidia_com_gpu"}'
-        values: 1x360
-    alert_rule_test:
-      - alertname: AFGpuSessionsPastIdleTimeout
-        eval_time: 30h
-        exp_alerts: []
-
-  - name: another environment's sessions do not fire the idle GPU alert
-    interval: 5m
-    input_series:
-      - series: 'af_session_last_activity_seconds{job="jupyterhub",instance="other.example.org",pod="purdue-af-7"}'
-        values: 0x360
       - series: 'kube_pod_container_resource_requests{namespace="cms",pod="purdue-af-7",resource="nvidia_com_gpu"}'
         values: 1x360
     alert_rule_test:
@@ -94,7 +70,7 @@ tests:
   - name: a run of 400s at the OAuth callback with no success fires
     interval: 1m
     input_series:
-      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="${jupyterhub_host}",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="400"}'
+      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="hub:8081",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="400"}'
         values: 0+2x30
     promql_expr_test:
       - expr: ALERTS{alertname="AFLoginCallbackFailing",alertstate="firing"}
@@ -106,9 +82,9 @@ tests:
   - name: one 302 in the window means the identity provider still works
     interval: 1m
     input_series:
-      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="${jupyterhub_host}",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="400"}'
+      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="hub:8081",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="400"}'
         values: 0+2x30
-      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="${jupyterhub_host}",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="302"}'
+      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="hub:8081",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="302"}'
         values: 0+1x30
     alert_rule_test:
       - alertname: AFLoginCallbackFailing
@@ -118,7 +94,7 @@ tests:
   - name: denied users get a 403 and do not fire the login alert
     interval: 1m
     input_series:
-      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="${jupyterhub_host}",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="403"}'
+      - series: 'jupyterhub_request_duration_seconds_count{job="jupyterhub",instance="hub:8081",handler="oauthenticator.oauth2.OAuthCallbackHandler",code="403"}'
         values: 0+2x30
     alert_rule_test:
       - alertname: AFLoginCallbackFailing

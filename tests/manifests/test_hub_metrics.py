@@ -52,5 +52,21 @@ def test_the_scrape_sends_the_metrics_service_token():
     assert path == f"{mount['mountPath']}/{item['path']}"
 
 
-def test_the_token_is_only_sent_over_tls():
-    assert hub_job()["scheme"] == "https"
+def test_the_token_stays_inside_the_cluster():
+    """Plain HTTP carries the token, so the one target is the hub Service."""
+    assert hub_job().get("scheme", "http") == "http"
+    assert hub_job()["static_configs"] == [{"targets": ["hub:8081"]}]
+
+
+def test_the_hub_network_policy_admits_prometheus():
+    """Where the hub NetworkPolicy is on, it must let the scrape in."""
+    policy = hub_values()["hub"]["networkPolicy"]
+    selectors = [
+        peer["podSelector"]["matchLabels"]
+        for rule in policy["ingress"]
+        for peer in rule["from"]
+    ]
+    assert {
+        "app.kubernetes.io/name": "prometheus",
+        "app.kubernetes.io/component": "server",
+    } in selectors

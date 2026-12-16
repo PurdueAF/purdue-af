@@ -253,6 +253,16 @@ hub:
   # Off on Geddes2: Cilium does not let a NetworkPolicy ipBlock select the API server, so KubeSpawner cannot reach it.
   networkPolicy:
     enabled: ${jupyterhub_hub_network_policy:=true}
+    # The AF Prometheus scrapes /hub/metrics through the hub Service.
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: prometheus
+                app.kubernetes.io/component: server
+        ports:
+          - port: http
+            protocol: TCP
   # A refused spawn (namespace quota, GPU gate) is not a hub fault: the hub stays up through any number of them.
   consecutiveFailureLimit: 0
   image:

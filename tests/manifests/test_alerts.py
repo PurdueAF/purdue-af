@@ -67,22 +67,6 @@ def test_alert_names_are_prefixed():
         assert rule["alert"].startswith("AF"), rule["alert"]
 
 
-def test_hub_alert_is_scoped_to_this_environment():
-    """The job's one target is production's host on every cluster, so an
-    unscoped `up == 0` on geddes2 would report a hub that is not its own."""
-    hub = next(r for r in rules() if r["alert"] == "AFHubDown")
-    assert "${jupyterhub_host}" in hub["expr"], (
-        "AFHubDown must be scoped to the environment's own hub"
-    )
-
-
-def test_login_callback_alert_is_scoped_to_this_environment():
-    """Both sides of the `unless` read the same hub, or one environment's
-    successes would clear another's failures."""
-    rule = next(r for r in rules() if r["alert"] == "AFLoginCallbackFailing")
-    assert rule["expr"].count('instance="${jupyterhub_host}"') == 2, rule["expr"]
-
-
 def test_af_pod_monitor_does_not_double_scrape_pixi_sync():
     """pixi-global-sync has its own static scrape; kubernetes SD must not
     duplicate those series under job=af-pod-monitor."""
