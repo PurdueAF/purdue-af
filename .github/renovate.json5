@@ -263,6 +263,12 @@
       minimumReleaseAge: '7 days',
     },
     {
+      // cms-combine 11.1.0 has no conda-forge build against ROOT 6.42: hold until one exists.
+      matchFileNames: ['pixi/global/**'],
+      matchPackageNames: ['root'],
+      allowedVersions: '<6.42',
+    },
+    {
       // dask-gateway >=2025.4.0 requires kubeVersion >=1.30: hold until KUBE_VERSION reaches it.
       matchManagers: ['flux'],
       matchPackageNames: ['dask-gateway'],
