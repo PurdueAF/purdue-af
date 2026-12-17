@@ -20,13 +20,13 @@ jupyter-server-proxy = "==4.6.1"
 # Jupyter pieces
 jupyter_server = "==2.21.2"
 notebook      = "==7.7.0"
-jupyterhub    = "==6.2.0"
+jupyterhub    = "==6.3.0"
 jupyterlab    = "==4.7.0"
 ipyparallel   = "==9.2.0"
 nodejs        = "22.*"
 
 # AI in JupyterLab; pulls in jupyter_server_documents, the RTC-backed engine for every notebook.
-jupyter-ai    = "==3.2.0"
+jupyter-ai    = "==3.3.0"
 
 # Kernel discovery / misc
 nb_conda_kernels      = "==2.5.1"
@@ -46,7 +46,7 @@ bokeh         = "==3.10.2"
 # parses them via the regex-versioning rule in renovate.json5.
 # >=10.2p1 required alongside mamba >=2.8 (both sides must agree on krb5 1.22).
 openssh       = "10.6p2"
-uv            = "==0.13.15"
+uv            = "==0.13.17"
 
 [pypi-dependencies]
 jupyterlab-git            = "==0.55.0"
