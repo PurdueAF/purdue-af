@@ -82,7 +82,8 @@ fi
 
 if [ "$code_server_ok" = 1 ]; then
 
-	# Disable default GitHub chat in code-server
+	# Disable default GitHub chat in code-server. PDFs open in mathematic.vscode-pdf
+	# (`pdf.view`): the built-in pdf-preview ships without its browser bundle.
 	HUB_PREFIX="${JUPYTERHUB_SERVICE_PREFIX:-/user/${NB_USER}/}"
 	LAB_PATH="${HUB_PREFIX%/}/lab"
 	HUB_HOME_PATH="/hub/home"
@@ -97,6 +98,9 @@ if [ "$code_server_ok" = 1 ]; then
   "chat.commandCenter.enabled": false,
   "window.autoDetectColorScheme": true,
   "window.menuBarVisibility": "classic",
+  "workbench.editorAssociations": {
+    "*.pdf": "pdf.view"
+  },
   "files.exclude": {
     ".*": true,
     "~*": true
@@ -138,7 +142,7 @@ EOF
 	_cs_install_if_missing ms-python.python
 	_cs_install_if_missing ms-toolsai.jupyter
 	_cs_install_if_missing renan-r-santos.pixi-code
-	# code-server ships no PDF viewer.
+	# The PDF viewer that settings.json associates with *.pdf.
 	_cs_install_if_missing mathematic.vscode-pdf
 	# Open VSX IDs (code-server's marketplace).
 	_cs_install_if_missing anthropic.claude-code
