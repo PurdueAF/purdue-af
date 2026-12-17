@@ -83,7 +83,8 @@ fi
 if [ "$code_server_ok" = 1 ]; then
 
 	# Disable default GitHub chat in code-server. PDFs open in mathematic.vscode-pdf
-	# (`pdf.view`): the built-in pdf-preview ships without its browser bundle.
+	# (`pdf.view`), enabled in Restricted Mode too: the built-in pdf-preview ships
+	# without its browser bundle.
 	HUB_PREFIX="${JUPYTERHUB_SERVICE_PREFIX:-/user/${NB_USER}/}"
 	LAB_PATH="${HUB_PREFIX%/}/lab"
 	HUB_HOME_PATH="/hub/home"
@@ -100,6 +101,9 @@ if [ "$code_server_ok" = 1 ]; then
   "window.menuBarVisibility": "classic",
   "workbench.editorAssociations": {
     "*.pdf": "pdf.view"
+  },
+  "extensions.supportUntrustedWorkspaces": {
+    "mathematic.vscode-pdf": { "supported": true }
   },
   "files.exclude": {
     ".*": true,
