@@ -151,7 +151,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h366c992_103.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tornado-6.5.7-py312h4c3975b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/unicodedata2-17.0.1-py312h4c3975b_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.15-he663f3b_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.17-he663f3b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/watchfiles-1.2.0-py312h192e038_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/websockets-17.1-py312h89dfda2_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xclip-0.13-hb9d3cd8_4.conda
@@ -175,7 +175,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zstandard-0.23.0-py312h4c3975b_3.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zstd-1.6.0-h5c3369b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.11.1-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.12.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiodns-4.0.4-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiofile-3.12.3-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiohappyeyeballs-2.6.2-pyhd8ed1ab_0.conda
@@ -277,16 +277,18 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/jsonschema-specifications-2025.9.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jsonschema-with-format-nongpl-4.26.0-hcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-1.1.1-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.2.0-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.4.0-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-chat-commands-0.0.4-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.2.0-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.1-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.7.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-core-3.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.4.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.2-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.8.0-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-builder-1.4.0-pyh5ded981_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.1-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-chat-components-0.7.0-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.2-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-lsp-2.3.1-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.4.1-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-proxy-4.6.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-vscode-proxy-0.7-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_client-8.9.1-pyhcf101f3_0.conda
@@ -296,13 +298,13 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_server-2.21.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_server_terminals-0.5.4-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_ydoc-4.1.1-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.2.0-h5f2117e_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.2.0-pyh53cf698_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.3.0-hf369a76_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.3.0-pyh53cf698_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-4.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-ai-commands-0.4.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-cell-input-footer-0.3.2-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.25.0-pyh5ded981_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.2.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.26.2-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.3.1-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-diff-0.7.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-eventlistener-0.4.0-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab_pygments-0.3.0-pyhd8ed1ab_2.conda
@@ -590,7 +592,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h366c992_103.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tornado-6.5.7-py312h4c3975b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/unicodedata2-17.0.1-py312h4c3975b_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.15-he663f3b_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.17-he663f3b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/watchfiles-1.2.0-py312h192e038_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/websockets-17.1-py312h89dfda2_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xclip-0.13-hb9d3cd8_4.conda
@@ -614,7 +616,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zstandard-0.23.0-py312h4c3975b_3.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zstd-1.6.0-h5c3369b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.11.1-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.12.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiodns-4.0.4-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiofile-3.12.3-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/aiohappyeyeballs-2.6.2-pyhd8ed1ab_0.conda
@@ -716,16 +718,18 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/jsonschema-specifications-2025.9.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jsonschema-with-format-nongpl-4.26.0-hcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-1.1.1-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.2.0-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.4.0-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-chat-commands-0.0.4-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.2.0-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.1-pyhb6f2a46_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.7.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-core-3.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.4.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.2-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.8.0-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-builder-1.4.0-pyh5ded981_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.1-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-chat-components-0.7.0-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.2-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-lsp-2.3.1-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.3.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.4.1-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-proxy-4.6.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-vscode-proxy-0.7-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_client-8.9.1-pyhcf101f3_0.conda
@@ -735,13 +739,13 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_server-2.21.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_server_terminals-0.5.4-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter_ydoc-4.1.1-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.2.0-h5f2117e_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.2.0-pyh53cf698_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.3.0-hf369a76_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.3.0-pyh53cf698_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-4.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-ai-commands-0.4.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-cell-input-footer-0.3.2-pyhcf101f3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.25.0-pyh5ded981_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.2.0-pyhb6f2a46_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.26.2-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.3.1-pyhb6f2a46_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-diff-0.7.1-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-eventlistener-0.4.0-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab_pygments-0.3.0-pyhd8ed1ab_2.conda
@@ -2968,21 +2972,21 @@ packages:
   - pkg:pypi/unicodedata2?source=hash-mapping
   size: 410641
   timestamp: 1770909099497
-- conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.15-he663f3b_0.conda
-  sha256: 07aa11af9631fb87e62ad8c71b1044c77850a38a1c16afdc8bad3df0f8f5271f
-  md5: 15a57274748118de9d8bb2f7a3e6a63e
+- conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.13.17-he663f3b_0.conda
+  sha256: 36bfb85a2468d9469f1d1d0f49ccdb2d9d4c9b2ae6324e78270268f7942f34e8
+  md5: c5051c7cb533df2d821cb20d50e15980
   depends:
+  - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   - libstdcxx >=15
-  - __glibc >=2.17,<3.0.a0
   - zstd >=1.6.0,<1.7.0a0
   constrains:
   - __glibc >=2.17
   license: Apache-2.0 OR MIT
   purls: []
   run_exports: {}
-  size: 15555280
-  timestamp: 1797094089835
+  size: 15631967
+  timestamp: 1797481526443
 - conda: https://conda.anaconda.org/conda-forge/linux-64/watchfiles-1.2.0-py312h192e038_1.conda
   sha256: 031a34fd258fe876c78bc382b719733b670b6704d875377adf3d74cd15cdeb88
   md5: 2631cc5eddeb5d1b230d7e2e2a5f9a71
@@ -3296,9 +3300,9 @@ packages:
   purls: []
   size: 8144
   timestamp: 1784221492234
-- conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.11.1-pyhcf101f3_0.conda
-  sha256: 3eedd24faea0dfc2b7a958679f94c7fa0d10292eceda8aaab78168fd60ee406b
-  md5: ac8038a357aad70d2dede8f0f23e5475
+- conda: https://conda.anaconda.org/conda-forge/noarch/agent-client-protocol-0.12.1-pyhcf101f3_0.conda
+  sha256: 7d76aa4ff0b54b95b55e0ae2c288ea1945286abf53e9434e5830812b23619c4b
+  md5: 4a9924b403909fc88374c8d10f9b5ea7
   depends:
   - python >=3.10
   - pydantic >=2.7
@@ -3307,8 +3311,9 @@ packages:
   license_family: APACHE
   purls:
   - pkg:pypi/agent-client-protocol?source=hash-mapping
-  size: 63266
-  timestamp: 1785221320630
+  run_exports: {}
+  size: 76014
+  timestamp: 1787032741114
 - conda: https://conda.anaconda.org/conda-forge/noarch/aiodns-4.0.4-pyhcf101f3_0.conda
   sha256: 92e9b6ef5318d760cdb82646b58ec09a28f3eb09ad171be85dec3ccf0d4ffa6e
   md5: cb24af9ff93cad8bcaa2a866525620e5
@@ -4752,44 +4757,45 @@ packages:
   - pkg:pypi/jupyter?source=hash-mapping
   size: 8891
   timestamp: 1733818677113
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.2.0-pyhb6f2a46_0.conda
-  sha256: b9fb9a568af9aad195a820d6c9ab7c5015a8ef5d405a3ee100f72e9e88108b19
-  md5: c8ec263a2fc48985815c6d9dd9b522fb
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-3.3.0-pyhb6f2a46_0.conda
+  sha256: 19c650aade01eb0de44fb8716410699c7cdb0d4e5e2da24cce4f073bf68a0f21
+  md5: 6d63e1ed02351ed5997edcfa82276b6d
   depends:
   - python >=3.11
-  - jupyter-ai-acp-client >=0.3.0,<0.4.0
+  - jupyter-ai-acp-client >=0.4.0,<0.5.0
   - jupyter-ai-chat-commands >=0.0.4,<0.1.0
-  - jupyter-ai-persona-manager >=0.2.0,<0.3.0
-  - jupyter-ai-router >=0.1.1,<0.2.0
-  - jupyter-ai-tools >=0.7.0,<0.8.0
-  - jupyter-live-content >=0.1.1,<0.2.0
-  - jupyter-server-mcp >=0.3.0,<0.4.0
-  - jupyterlab-chat >=0.25.0,<0.26.0
-  - jupyterlab-commands-toolkit >=0.2.0,<0.3.0
+  - jupyter-ai-core ==3.3.0
+  - jupyter-ai-persona-manager >=0.4.0,<0.5.0
+  - jupyter-ai-router >=0.1.2,<0.2.0
+  - jupyter-ai-tools >=0.8.0,<0.9.0
+  - jupyterlab-chat >=0.26.2,<0.27.0
   - python
   license: BSD-3-Clause
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-ai?source=hash-mapping
-  size: 25764
-  timestamp: 1788458308062
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.3.0-pyhb6f2a46_0.conda
-  sha256: 07d1a1b4a98a1ad95d2167e0bdda72dc84a14fbb2affb9227fb6d26e50f7704d
-  md5: e6853dcabf1e8d9946c67bc94872066e
+  run_exports: {}
+  size: 12982
+  timestamp: 1797409481958
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-acp-client-0.4.0-pyhb6f2a46_0.conda
+  sha256: 575be3b79b2afcac68054b630120383493d9ca64eb451ab1efc51dd6c476bfc3
+  md5: 751137428a998e1b46c84d06c51d0ba4
   depends:
   - python >=3.11
-  - agent-client-protocol >=0.11.0,<0.12.0
-  - jupyter-ai-persona-manager >=0.2.0
-  - jupyter_server >=2.4.0,<3
-  - jupyterlab-chat >=0.25.0
+  - agent-client-protocol >=0.12.1,<0.13.0
+  - jupyter-ai-persona-manager >=0.4.0,<0.5.0
+  - jupyter-chat-components >=0.7.0,<0.8.0
+  - jupyter_server >=2.15,<3
+  - jupyterlab-chat >=0.26.0
   - pydantic >=2,<3
   - python
   license: BSD-3-Clause
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-ai-acp-client?source=hash-mapping
-  size: 124217
-  timestamp: 1788455224479
+  run_exports: {}
+  size: 113889
+  timestamp: 1796913750779
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-chat-commands-0.0.4-pyhcf101f3_0.conda
   sha256: dce6410f36d35061ef854eea7b84973b47ab4c9c65adc4c77db947166c8e9a47
   md5: 5be7e0c60e4ce917ec40f51d0d16c9c2
@@ -4806,26 +4812,44 @@ packages:
   - pkg:pypi/jupyter-ai-chat-commands?source=hash-mapping
   size: 61913
   timestamp: 1774290838444
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.2.0-pyhb6f2a46_0.conda
-  sha256: 480ecd83c8c79774e7e94b69721b7c13f857b6cfdd71f8671885db6bdbf9fc83
-  md5: 2578af2bc5b8f0b84f9240ed66133010
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-core-3.3.0-pyhb6f2a46_0.conda
+  sha256: 841b658ce56dd6d2ee921804446368bc1a38cb1d140adc2d8144d6944a2ce638
+  md5: 094892fb5b69d8792939fb3a9a459885
+  depends:
+  - python >=3.11
+  - jupyter-live-content >=0.1.2,<0.2.0
+  - jupyter-server-mcp >=0.4.1,<0.5.0
+  - jupyterlab >=4.0.0,<5
+  - jupyterlab-commands-toolkit >=0.3.1,<0.4.0
+  - python
+  license: BSD-3-Clause
+  license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-ai-core?source=hash-mapping
+  run_exports: {}
+  size: 11919
+  timestamp: 1797409481958
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-persona-manager-0.4.0-pyhb6f2a46_0.conda
+  sha256: de9c5f3321cd7227defda6f72ebf059d251347ea71da1c85bb2fb2992bfe9466
+  md5: badbf967530c31d3433110fbcf1ebc83
   depends:
   - python >=3.11
   - importlib-metadata >=4.0.0
   - jupyter-ai-router >=0.1.1
   - jupyter_server >=2.4.0,<3
-  - jupyterlab-chat >=0.25.0
+  - jupyterlab-chat >=0.26.0
   - pydantic >=2.0.0
   - python
   license: BSD-3-Clause
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-ai-persona-manager?source=hash-mapping
-  size: 155180
-  timestamp: 1788454408416
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.1-pyhb6f2a46_0.conda
-  sha256: f1519642bef3b081c3577ffc6cd8a68066478902293965938f0ee37fb7c6a18b
-  md5: 1badf88dfb7bd81a730b035bb6b2cabc
+  run_exports: {}
+  size: 152399
+  timestamp: 1795604739397
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-router-0.1.2-pyhb6f2a46_0.conda
+  sha256: 49b981e9436a71234ac3915b8e9d2174afdec1d6c3a9d3912032c0dcb08d6226
+  md5: 399dc8313ff64728a93890bfeb2fe151
   depends:
   - python >=3.11
   - jupyter_server >=2.4.0,<3
@@ -4835,25 +4859,28 @@ packages:
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-ai-router?source=hash-mapping
-  size: 47895
-  timestamp: 1788453564400
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.7.0-pyhb6f2a46_0.conda
-  sha256: d8cf83d469748a48772a8dbc0bdcf520ea55315a521a5028236a0501567fc388
-  md5: a430a1910ee99f6042a90e9c4eb12921
+  run_exports: {}
+  size: 45768
+  timestamp: 1797002288804
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-ai-tools-0.8.0-pyhb6f2a46_0.conda
+  sha256: c1be76eec2c3569a3b48245b4a33a78143779881449f25a894030819664f513e
+  md5: b4fc6d41512e7d84b9235ab1baaf3d14
   depends:
   - python >=3.11
   - jupyter_server >=1.6,<3
   - jupyter_ydoc >=3.0.0
   - jupyterlab-ai-commands >=0.4.0
-  - jupyterlab-commands-toolkit
+  - jupyterlab-commands-toolkit >=0.3.1
+  - nbclient
   - pycrdt
   - python
   license: BSD-3-Clause
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-ai-tools?source=hash-mapping
-  size: 30095
-  timestamp: 1788394029102
+  run_exports: {}
+  size: 32718
+  timestamp: 1793981159520
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-builder-1.4.0-pyh5ded981_0.conda
   sha256: 8c756cab3a3d8145d75e3ad236277c07496487b5ee34bdc4aaa83b282e6eceaa
   md5: a2dc998725305e6a0fdffe95ea137f3c
@@ -4870,11 +4897,24 @@ packages:
   run_exports: {}
   size: 894320
   timestamp: 1797101260178
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.1-pyhcf101f3_0.conda
-  sha256: 505f11f1d51c38e4d873b031389dab5267b3376594d753aba52f36009d053a2d
-  md5: 1d1091dcfb28bce2983a9e6f0f756b67
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-chat-components-0.7.0-pyh5ded981_0.conda
+  sha256: a92c9e8c200fde175e6126312f16119fd787a88b8386fbd7effb121b601948b0
+  md5: a49964e8c759da4460bb4b3826c5408b
   depends:
-  - python >=3.10
+  - python >=3.11
+  - python
+  license: BSD-3-Clause
+  license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-chat-components?source=hash-mapping
+  run_exports: {}
+  size: 50913
+  timestamp: 1791295223535
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-live-content-0.1.2-pyhb6f2a46_0.conda
+  sha256: 209e3d2181dca6b08fc9bfe1b47a0388b24cc3f57688b1301b087c50967ccb1a
+  md5: 2c05b575935a75114f359271c379211d
+  depends:
+  - python >=3.11
   - jupyter_server >=2.13.0,<3
   - watchfiles >=0.21
   - python
@@ -4882,8 +4922,9 @@ packages:
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-live-content?source=hash-mapping
-  size: 33310
-  timestamp: 1787862424053
+  run_exports: {}
+  size: 34008
+  timestamp: 1791648478253
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-lsp-2.3.1-pyhcf101f3_0.conda
   sha256: 3766e2ae59641c172cec8a821528bfa6bf9543ffaaeb8b358bfd5259dcf18e4e
   md5: 0c3b465ceee138b9c39279cc02e5c4a0
@@ -4898,20 +4939,21 @@ packages:
   - pkg:pypi/jupyter-lsp?source=hash-mapping
   size: 61633
   timestamp: 1775136333147
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.3.0-pyhb6f2a46_0.conda
-  sha256: 5a759a2f95fe911faca55b00bfc5dadb70881faf99b2aa3781f535cd327cba4b
-  md5: b77182fdaa39e10edd6056b0e3210e29
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-mcp-0.4.1-pyhb6f2a46_0.conda
+  sha256: a659833bb385956ccbc56e1310d3db9e33f363dac2b8de5deb186cb8db3f4046
+  md5: 9fcde4f702c48b57e01980aa5213f0ed
   depends:
   - python >=3.11
-  - fastmcp >=3.4.4,<4
+  - fastmcp >=3.4.4,<5
   - jupyter_server >=1.6,<3
   - python
   license: BSD-3-Clause
   license_family: BSD
   purls:
   - pkg:pypi/jupyter-server-mcp?source=hash-mapping
-  size: 29287
-  timestamp: 1788391369274
+  run_exports: {}
+  size: 28026
+  timestamp: 1791890089441
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyter-server-proxy-4.6.1-pyh5ded981_0.conda
   sha256: e3aed49d348252cef9dfbd510bb4aae73320cfd12a8d5fa8d8f3e8aef3fb9f83
   md5: 78245360364d87cbf73784761e94f73a
@@ -5077,12 +5119,12 @@ packages:
   - pkg:pypi/jupyter-ydoc?source=hash-mapping
   size: 119217
   timestamp: 1783344648675
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.2.0-h5f2117e_0.conda
-  sha256: 7edabe1261f81bc706b684572d861e0afd7fab7b87bd4c2cf2733fa70e9a4ed0
-  md5: 32631cafe0f3bcb06736336fba752e13
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-6.3.0-hf369a76_0.conda
+  sha256: 8e6bd227ced765fff565c00a1235d8e7e91759a797522278fd304f5eedfe43c8
+  md5: f09159d0c1d196f03897d2712620a8b5
   depends:
   - __unix
-  - jupyterhub-base ==6.2.0 pyh53cf698_0
+  - jupyterhub-base ==6.3.0 pyh53cf698_0
   - configurable-http-proxy >=4
   - nodejs >=12
   - psutil
@@ -5090,11 +5132,11 @@ packages:
   license_family: BSD
   purls: []
   run_exports: {}
-  size: 7691
-  timestamp: 1793941156852
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.2.0-pyh53cf698_0.conda
-  sha256: 847e4d264781d4d144561331dd69f366ebffab32189c5cb4b9390ff1f776b144
-  md5: 0d52dcbf852e322210607c35c600c842
+  size: 7689
+  timestamp: 1797399463460
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterhub-base-6.3.0-pyh53cf698_0.conda
+  sha256: bc6b3f7c91e8e128d3a219c7d37bf8e3540115b5952b2cad694056a436b2d436
+  md5: 5fd205bb2fe79bbd36ff1ee5498f323a
   depends:
   - __unix
   - aiodns
@@ -5124,8 +5166,8 @@ packages:
   purls:
   - pkg:pypi/jupyterhub?source=hash-mapping
   run_exports: {}
-  size: 5584699
-  timestamp: 1793941156852
+  size: 5586287
+  timestamp: 1797399463460
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-4.7.0-pyhd8ed1ab_0.conda
   sha256: f210c929d1f3998d54d36bb9a74e1066bd2fd4148d5d781ab7fdb8e2c89ab68c
   md5: e6ae61a751fb286df329064d15bf8893
@@ -5177,9 +5219,9 @@ packages:
   - pkg:pypi/jupyterlab-cell-input-footer?source=hash-mapping
   size: 34973
   timestamp: 1763659965330
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.25.0-pyh5ded981_1.conda
-  sha256: 7775673806f7b3f743e78cf89011724d4438df36a5a41ca28c6917fcb1509dbc
-  md5: 24ff07b68a61a0da96659e8903d67fce
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-chat-0.26.2-pyh5ded981_0.conda
+  sha256: 47772a83e4af3e7faa392dd9e7eb977790d6abee62de7b7c2cf22e9c3fdb34a5
+  md5: 0108ea03cbf1d734973d33b87d8adb2b
   depends:
   - python >=3.11
   - jupyter_events >=0.6.0
@@ -5191,11 +5233,12 @@ packages:
   license_family: BSD
   purls:
   - pkg:pypi/jupyterlab-chat?source=hash-mapping
-  size: 201650
-  timestamp: 1788451596736
-- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.2.0-pyhb6f2a46_0.conda
-  sha256: 4aab1d13fa68124d3942e4292e0a6160372200ff312baf2ce7574d8cd015f7e7
-  md5: e1cd5e4cab896755e30d18be92e97381
+  run_exports: {}
+  size: 207007
+  timestamp: 1795812963627
+- conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-commands-toolkit-0.3.1-pyhb6f2a46_0.conda
+  sha256: f39c3a99b65250d4276d6d610dc65e6823957e8765571ebd61033f53346fa9d0
+  md5: 75ac6e4c12073557aa77c830a282690d
   depends:
   - python >=3.11
   - jupyter_server >=2.4.0,<3
@@ -5204,8 +5247,9 @@ packages:
   license_family: BSD
   purls:
   - pkg:pypi/jupyterlab-commands-toolkit?source=hash-mapping
-  size: 172887
-  timestamp: 1788393693126
+  run_exports: {}
+  size: 30350
+  timestamp: 1791566289480
 - conda: https://conda.anaconda.org/conda-forge/noarch/jupyterlab-diff-0.7.1-pyhcf101f3_0.conda
   sha256: 650b52dc82e34997e087bccb8b45687f1748a3a34543c6065d6b3e005d91e638
   md5: e82e3036c813846cde15544f6dce9ad9
