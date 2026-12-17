@@ -64,7 +64,7 @@ jobs:
       - name: Publish to the status branch
         run: |
           work=$(mktemp -d)
-          cp -r badges "$work/badges"
+          cp -R badges "$work/badges"
           cd "$work" || exit 1
           git init -q -b status
           git add -A
