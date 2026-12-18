@@ -7,7 +7,7 @@ platforms = [{ platform = "linux-64", cuda = "12.4" }]
 # A lock written by a newer pixi is not readable by an older one.
 requires-pixi = ">=0.81"
 # The purdue-af release: X.Y.Z at its tag, X.Y.Z+dev on every commit after it (bump-af-version.py).
-version = "0.15.1"
+version = "0.15.2"
 
 [dependencies]
 awkward = "*"
@@ -16,7 +16,7 @@ awkward-pandas = "*"
 bokeh = "3.9.*"
 cabinetry = "*"
 cms-combine = "==11.1.0"
-coffea = "2026.11.0.*"
+coffea = "2026.12.0.*"
 correctionlib="*"
 dask = "*"
 dask-gateway = "*"
