@@ -129,7 +129,7 @@ RUN mkdir -p "${PIXI_HOME}/bin" && \
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
 ARG CLAUDE_CODE_VERSION="2.1.352"
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION="0.178.0"
+ARG CODEX_VERSION="0.179.0"
 # renovate: datasource=npm depName=opencode-ai
 ARG OPENCODE_VERSION="1.19.6"
 # renovate: datasource=npm depName=@agentclientprotocol/claude-agent-acp
