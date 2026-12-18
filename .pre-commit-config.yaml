@@ -89,11 +89,11 @@ repos:
         exclude: ^slurm/
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.16.1
+    rev: v2.17.0
     hooks:
       - id: hadolint-docker
         # Pin the image (the upstream hook defaults to :latest).
-        entry: ghcr.io/hadolint/hadolint:v2.16.1 hadolint
+        entry: ghcr.io/hadolint/hadolint:v2.17.0 hadolint
         # DL3041/DL3008: unpinned dnf/apt package versions —
         # distro archives drop old versions, so pinning breaks rebuilds.
         args:

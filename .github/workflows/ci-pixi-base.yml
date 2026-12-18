@@ -34,7 +34,7 @@ jobs:
         uses: ./.github/actions/memo-restore
         with:
           key: ${{ steps.key.outputs.key }}
-      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3 # Renovate pins to digest
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4 # Renovate pins to digest
         if: steps.memo.outputs.hit != 'true'
         with:
           pixi-version: v${{ steps.pixi.outputs.version }}
