@@ -787,3 +787,33 @@ tests:
         exp_samples:
           - labels: 'ALERTS{alertname="AFRegistryDown",alertstate="firing",component="access",instance="m",severity="warning"}'
             value: 1
+
+  - name: Rancher's Prometheus fires while most scrapes fail, even with one getting through
+    interval: 1m
+    input_series:
+      - series: 'up{job="rancher-federate",instance="rancher:9090"}'
+        values: 1x10 0x12 1 0x30 1x40
+    alert_rule_test:
+      - alertname: AFRancherPrometheusUnreachable
+        eval_time: 20m
+        exp_alerts: []
+      - alertname: AFRancherPrometheusUnreachable
+        eval_time: 45m
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              component: observability
+              instance: rancher:9090
+              job: rancher-federate
+            exp_annotations:
+              summary: Rancher's Prometheus is not answering, so dashboard panels on it are empty
+              description: >
+                Every panel on the prometheus-rancher datasource (container and
+                pod resource use, GPUs, the Geddes storage row) shows no data, and
+                the volume alerts read stale fill levels. Rancher's monitoring in
+                cattle-monitoring-system belongs to the cluster admins: report it
+                to them. The rancher-federate target's last error is on
+                prometheus-server's targets page.
+      - alertname: AFRancherPrometheusUnreachable
+        eval_time: 90m
+        exp_alerts: []

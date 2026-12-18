@@ -953,6 +953,22 @@ serverFiles:
                 Rules and panels on kube_* series read nothing while this lasts,
                 so a quiet alert list says nothing about pods and nodes. The
                 target's state is on prometheus-server's targets page.
+          # Averaged: a rare scrape that gets through would reset up == 0 for a Prometheus that is mostly unreachable.
+          - alert: AFRancherPrometheusUnreachable
+            expr: avg_over_time(up{job="rancher-federate"}[15m]) < 0.5
+            for: 10m
+            labels:
+              severity: error
+              component: observability
+            annotations:
+              summary: Rancher's Prometheus is not answering, so dashboard panels on it are empty
+              description: >
+                Every panel on the prometheus-rancher datasource (container and
+                pod resource use, GPUs, the Geddes storage row) shows no data, and
+                the volume alerts read stale fill levels. Rancher's monitoring in
+                cattle-monitoring-system belongs to the cluster admins: report it
+                to them. The rancher-federate target's last error is on
+                prometheus-server's targets page.
           - alert: AFNodesWithoutLogShipper
             expr: >
               count(group by (node) (af_node_mount_probe_up == 1))
