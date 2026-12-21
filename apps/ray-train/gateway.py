@@ -41,11 +41,11 @@ from aiohttp import (
     web,
 )
 from gpu_queries import (
-    ALLOC_QUERY,
     GPU_METRICS,
+    NODE_ALLOC_QUERY,
+    NODE_USED_FOR_PREEMPTIBLE_QUERY,
+    NODE_USED_QUERY,
     PREEMPTIBLE_PRIORITY_CLASS,
-    PREEMPTIBLE_QUERY,
-    USED_QUERY,
 )
 from nrp_gpus import Worker, as_dict, free_gpus, worker_of
 from nrp_gpus import query as nrp_query
@@ -245,8 +245,8 @@ REMOVED_IDLE = "Your Ray cluster was removed after it went idle: run ray.shutdow
 REMOVED_BY_USER = (
     "Your Ray cluster was stopped: run ray.shutdown(), then ray.init() again."
 )
-REMOVED_UNPROVISIONED = "Your Ray cluster was removed, as not all of its GPUs started in time: ask for fewer workers, or try again later."
-STOPPED_UNPROVISIONED = "The job was stopped, as not all of its GPUs started in time: ask for fewer workers, or try again later."
+REMOVED_UNPROVISIONED = "Your Ray cluster was removed, as not all of its GPUs started in time: ask for fewer or smaller workers, or try again later."
+STOPPED_UNPROVISIONED = "The job was stopped, as not all of its GPUs started in time: ask for fewer or smaller workers, or try again later."
 JOB_STARTING = "Its Ray cluster is starting."
 # A Ray that ignores RAY_AUTH_MODE would serve anyone who reaches it.
 OPEN_HEAD = "The Ray in that environment does not enforce the cluster's token."
@@ -392,6 +392,51 @@ class Shape:
             for f in FLAVORS
             if f.memory >= float(self.memory) and f.per_worker >= int(self.per_worker)
         ]
+
+
+# Per node, its amount of each resource, as kube-state-metrics names them.
+NodeAmounts = dict[str, dict[str, float]]
+
+
+@dataclass(frozen=True)
+class NodeRoom:
+    """What the nodes allocate, and what the pods request that a worker cannot evict."""
+
+    allocatable: NodeAmounts
+    # By pods a guaranteed worker cannot evict.
+    kept: NodeAmounts
+    # By pods a preemptible worker cannot: the other preemptible workers too.
+    kept_or_preemptible: NodeAmounts
+
+    def workers(self, flavor: Flavor, shape: Shape, used: NodeAmounts) -> int:
+        """How many workers of `shape` on GPUs of `flavor` fit beside `used`, each on one node."""
+        needs = {
+            GPU_METRICS[flavor.resource]: int(shape.per_worker),
+            "cpu": int(shape.cpus),
+            "memory": int(shape.ram) * 2**30,
+        }
+        return sum(
+            max(
+                min(
+                    int((room.get(r, 0) - used.get(node, {}).get(r, 0)) // amount)
+                    for r, amount in needs.items()
+                ),
+                0,
+            )
+            for node, room in self.allocatable.items()
+        )
+
+    def free_gpus(self, shape: Shape) -> dict[str, tuple[int, int]]:
+        """Of each GPU resource `shape` allows, the GPUs that workers of its size
+        can take, and those a guaranteed one could take besides by evicting
+        preemptible workers."""
+        each = int(shape.per_worker)
+        free = {}
+        for flavor in shape.flavors:
+            now = self.workers(flavor, shape, self.kept_or_preemptible)
+            evicting = self.workers(flavor, shape, self.kept)
+            free[flavor.resource] = (now * each, max(evicting - now, 0) * each)
+        return free
 
 
 @dataclass(frozen=True)
@@ -2215,16 +2260,21 @@ class Gateway:
                         ) from e
                 else:
                     job, cluster = found
-                    kept = (job["metadata"].get("annotations") or {}).get(
-                        LOGS_ANNOTATION
-                    )
+                    annotations = job["metadata"].get("annotations") or {}
+                    kept = annotations.get(LOGS_ANNOTATION)
                     if (
                         kept
                         and request.method == "GET"
                         and about[2] in ("/logs", "/logs/tail")
                     ):
                         return await self.kept_logs(request, kept, about[2])
-                    if cluster is None or request.method == "DELETE":
+                    # The head of a job the gateway stopped does not know why.
+                    why = (
+                        STOPPED_ANNOTATION in annotations
+                        and request.method == "GET"
+                        and not about[2]
+                    )
+                    if cluster is None or request.method == "DELETE" or why:
                         return await self.recorded(job, request.method, about[2] or "")
                     head, keyed = cluster, job["metadata"]["name"]
             elif request.method == "GET" and request.path == "/api/jobs/":
@@ -2559,8 +2609,8 @@ class Gateway:
         name: str | None = None,
     ) -> tuple[dict[str, int], bool]:
         """The workers a cluster gets of each GPU resource its shape allows, the
-        first of FLAVORS first: as many of those it asks for as have free GPUs,
-        or one whose GPU a preemptible worker holds. Refuse one that gets fewer
+        first of FLAVORS first: as many of those it asks for as fit on a node with
+        free GPUs, or one that fits by evicting preemptible workers. Refuse one that gets fewer
         than it starts with; `replaced` are the GPUs its predecessor gives back.
         `name` is a RayJob's, whose cluster it is; the user's own cluster's by default.
         Also whether its first worker is guaranteed: only if no other cluster or
@@ -2598,7 +2648,8 @@ class Gateway:
             ) and not any(
                 g[2] == user.holder for c, g in self.grants.items() if c != name
             )
-            free = await self.free_gpus()
+            room = await self.node_room()
+            free = None if room is None else room.free_gpus(shape)
             mix: dict[str, int] = {}
             evicting = None
             for flavor in shape.flavors:
@@ -2632,6 +2683,17 @@ class Gateway:
                     free,
                 )
                 gpus = "a GPU" if per_worker == 1 else f"{per_worker} GPUs"
+                smallest = dataclasses.replace(
+                    shape, cpus="1", ram=str(WORKER_MEMORY_GB_MIN)
+                )
+                smaller = (
+                    f"ask for smaller workers with {CPUS_METADATA} and {RAM_METADATA}, or "
+                    if room is not None
+                    and free is not None
+                    and sum(g[0] for g in room.free_gpus(smallest).values())
+                    > sum(g[0] for g in free.values())
+                    else ""
+                )
                 fewer = (
                     f"ask for fewer with {WORKERS_METADATA}, for those that are free with {MOST_METADATA}, or "
                     if least > 1
@@ -2639,7 +2701,7 @@ class Gateway:
                 )
                 raise Refused(
                     grpc.StatusCode.RESOURCE_EXHAUSTED,
-                    f"Your Ray cluster asks for {least} workers with {gpus} of {shape.memory} GB or more each, and Ray clusters can take {available} more now: {fewer}try again later.",
+                    f"Your Ray cluster asks for {least} workers with {gpus} of {shape.memory} GB or more, {shape.cpus} CPU cores and {shape.ram} GB of memory each, and Ray clusters can take {available} more now: {fewer}{smaller}try again later.",
                 )
             log.info(
                 "admitted %s with %d of %d workers, guaranteed=%s",
@@ -2700,8 +2762,8 @@ class Gateway:
             return web.Response(status=HTTP_STATUS[e.code], reason=text, text=text)
 
     async def capacity(self, values: Mapping[str, str]) -> dict[str, Any]:
-        """How many workers of the GPU memory and GPUs per worker that `values` ask for
-        fit now at either site, and the most a job there may ask for."""
+        """How many workers of the size `values` ask for fit now at either site, and
+        the most a job there may ask for."""
         wanted = gpu_memory(values.get(MEMORY_METADATA, ""))
         at_purdue = any(f.memory >= wanted for f in FLAVORS)
         memory = requested_memory(f"{wanted:g}") if at_purdue else f"{wanted:g}"
@@ -2710,9 +2772,21 @@ class Gateway:
             if at_purdue
             else values.get(PER_WORKER_METADATA) or "1"
         )
-        shape = Shape("", "1", memory, "", "", per_worker, "1")
+        cpus, ram = worker_size(load_template())
+        cpus = requested_size(
+            CPUS_METADATA, values.get(CPUS_METADATA, ""), cpus, 1, WORKER_CPUS_MAX
+        )
+        ram = requested_size(
+            RAM_METADATA,
+            values.get(RAM_METADATA, ""),
+            ram,
+            WORKER_MEMORY_GB_MIN,
+            WORKER_MEMORY_GB_MAX,
+        )
+        shape = Shape("", "1", memory, cpus, ram, per_worker, "1")
         each = int(per_worker) if whole(per_worker) else 0
-        free = await self.free_gpus()
+        room = await self.node_room()
+        free = None if room is None else room.free_gpus(shape) if each else {}
         kinds = [
             {
                 "resource": f.resource,
@@ -2728,6 +2802,7 @@ class Gateway:
         return {
             "purdue": {
                 "known": free is not None,
+                "worker": {"cpus": int(cpus), "memory_gb": int(ram)},
                 "workers_free": sum(k["workers_free"] or 0 for k in kinds),
                 "workers_preemptible": sum(
                     k["workers_preemptible"] or 0 for k in kinds
@@ -2767,28 +2842,23 @@ class Gateway:
             ],
         }
 
-    async def free_gpus(self) -> dict[str, tuple[int, int]] | None:
-        """Of each GPU resource, those no pod holds, and those preemptible pods hold,
-        which the Hub's profile form counts as free; None if Prometheus does not say."""
+    async def node_room(self) -> NodeRoom | None:
+        """What the AF nodes have for workers; None if Prometheus does not say."""
         try:
-            allocatable, used, preemptible = await asyncio.gather(
-                self.prometheus(ALLOC_QUERY),
-                self.prometheus(USED_QUERY),
-                self.prometheus(PREEMPTIBLE_QUERY),
+            room = NodeRoom(
+                *await asyncio.gather(
+                    self.node_amounts(NODE_ALLOC_QUERY),
+                    self.node_amounts(NODE_USED_QUERY),
+                    self.node_amounts(NODE_USED_FOR_PREEMPTIBLE_QUERY),
+                )
             )
-            free = {}
-            for flavor in FLAVORS:
-                metric = GPU_METRICS[flavor.resource]
-                if metric not in allocatable:
-                    return None
-                evictable = int(preemptible.get(metric, 0))
-                held = used.get(metric, 0) + evictable
-                unheld = max(int(allocatable[metric] - held), 0)
-                free[flavor.resource] = (unheld, evictable)
-            return free
         except (ClientError, asyncio.TimeoutError, LookupError, TypeError, ValueError):
             log.warning("Prometheus did not say how many GPUs are free")
             return None
+        seen = {resource for node in room.allocatable.values() for resource in node}
+        if not {GPU_METRICS[f.resource] for f in FLAVORS} <= seen:
+            return None
+        return room
 
     async def session_holds_gpu(self, pod: str) -> bool:
         """Whether a session pod holds a GPU; not, if Prometheus does not say."""
@@ -2799,7 +2869,16 @@ class Gateway:
             return False
         return any(count > 0 for count in held.values())
 
+    async def node_amounts(self, query: str) -> NodeAmounts:
+        amounts: NodeAmounts = {}
+        for labels, value in await self.samples(query):
+            amounts.setdefault(labels["node"], {})[labels["resource"]] = value
+        return amounts
+
     async def prometheus(self, query: str) -> dict[str, float]:
+        return {labels["resource"]: v for labels, v in await self.samples(query)}
+
+    async def samples(self, query: str) -> list[tuple[dict[str, str], float]]:
         async with self.http.get(
             f"{PROMETHEUS_URL}/api/v1/query",
             params={"query": query},
@@ -2807,7 +2886,7 @@ class Gateway:
             raise_for_status=True,
         ) as r:
             samples = (await r.json())["data"]["result"]
-        return {s["metric"]["resource"]: float(s["value"][1]) for s in samples}
+        return [(s["metric"], float(s["value"][1])) for s in samples]
 
     async def delete(self, name: str, why: str = REMOVED_IDLE) -> None:
         # Foreground: the RayCluster outlasts its pods, so waiting it out frees the user's GPUs.
@@ -2894,8 +2973,8 @@ class Gateway:
 
     async def reap_jobs(self) -> None:
         """Remove a RayJob no job was submitted to in time, and a job's record once
-        kept long enough; free an ended job's GPUs; stop a job whose workers did
-        not all start in time."""
+        kept long enough; free an ended job's GPUs; stop a job without the workers
+        it needs to start in time."""
         status, listing = await self.listed(RAYJOBS, MANAGED_SELECTOR)
         if status != 200:
             log.warning("listing Ray jobs: HTTP %s", status)
@@ -2928,10 +3007,6 @@ class Gateway:
                     if ended is not None and now - ended / 1000 >= JOB_RECORD_S:
                         await self.delete_rayjob(name)
                         log.info("deleted the record of %s", name)
-                elif head := state.get("rayClusterName"):
-                    cluster = await self.cluster(head)
-                    if cluster is not None and unprovisioned(cluster, now):
-                        await self.stop_unprovisioned(job, head)
             except Exception:
                 log.exception("checking %s", name)
 
@@ -2940,10 +3015,12 @@ class Gateway:
     ) -> None:
         """A submitted job KubeRay does not follow yet, as it does only once every
         pod of its cluster runs: free its workers once its head says it ended, which
-        lets KubeRay follow it to its end; remove it if its head never ran it."""
+        lets KubeRay follow it to its end; remove it if its head never ran it; stop
+        it if fewer workers than it starts with are up in time."""
         name = job["metadata"]["name"]
         head = (job.get("status") or {}).get("rayClusterName")
-        if not head or not live(await self.cluster(head)):
+        cluster = await self.cluster(head) if head else None
+        if not head or not live(cluster):
             if now - created >= JOB_RECORD_S:
                 await self.delete_rayjob(name)
                 log.info("deleted the record of %s, which has no cluster", name)
@@ -2954,6 +3031,11 @@ class Gateway:
         elif state == "" and now - created >= 2 * START_TIMEOUT_S:
             await self.delete_rayjob(name)
             log.info("deleted %s: its head runs no job %s", name, submission)
+        elif state and unprovisioned(cluster, now):
+            least = job["metadata"]["annotations"].get(LEAST_ANNOTATION) or 1
+            up = (cluster.get("status") or {}).get("readyWorkerReplicas") or 0
+            if int(up) < int(least):
+                await self.stop_unprovisioned(job, head)
 
     async def head_job_status(
         self, head: str, keyed: str, submission: str
@@ -3060,24 +3142,26 @@ class Gateway:
         log.info("kept the logs of %s", name)
 
     async def stop_unprovisioned(self, job: dict[str, Any], head: str) -> None:
-        """Stop the job, say why on its RayJob, and free the GPUs its cluster holds."""
+        """Say why on its RayJob, and stop the job on its head: the next pass finds
+        it ended. KubeRay would make a deleted cluster again."""
         name = job["metadata"]["name"]
-        submission = job["spec"]["jobId"]
-        with contextlib.suppress(ClientError, asyncio.TimeoutError):
-            async with self.http.post(
-                f"{head_url(head)}/api/jobs/{submission}/stop",
-                headers=self.cluster_auth(name),
-                timeout=ClientTimeout(total=10),
-            ):
-                pass
         await self.kube(
             "PATCH",
             f"{RAYJOBS}/{name}",
             {"metadata": {"annotations": {STOPPED_ANNOTATION: STOPPED_UNPROVISIONED}}},
         )
-        await self.keep_logs(job, head)
-        await self.delete(head)
-        log.info("stopped %s: its workers did not all start", name)
+        try:
+            async with self.http.post(
+                f"{head_url(head)}/api/jobs/{job['spec']['jobId']}/stop",
+                headers=self.cluster_auth(name),
+                timeout=ClientTimeout(total=10),
+                raise_for_status=True,
+            ):
+                pass
+        except (ClientError, asyncio.TimeoutError) as e:
+            log.warning("stopping %s: %s", name, type(e).__name__)
+            return
+        log.info("stopped %s: its workers did not start in time", name)
 
     async def busy(self, cluster: dict[str, Any]) -> bool:
         """A running task or job keeps a cluster; so does a ready head that did not

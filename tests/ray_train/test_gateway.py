@@ -419,6 +419,9 @@ class FakePrometheus:
         self.slices = 0
         self.slices_used = 0
         self.slices_preemptible = 0
+        # CPU cores and GB of memory free on the node of the slices, and what its preemptible workers hold.
+        self.slices_room = (1000, 4000)
+        self.slices_evictable = (0, 0)
         # Without the series of kube-state-metrics
         self.empty = False
         # Session pod -> the GPUs it holds
@@ -428,15 +431,28 @@ class FakePrometheus:
         async def query(request):
             if not self.up:
                 return web.json_response({}, status=503)
+            cores, memory = self.slices_room
+            more_cores, more_memory = self.slices_evictable
+            # T4s, slices, and the cores and GB of the slices' node.
             counts = {
-                gw.ALLOC_QUERY: self.allocatable,
-                gw.USED_QUERY: self.used - self.preemptible,
-                gw.PREEMPTIBLE_QUERY: self.preemptible,
-            }
-            slices = {
-                gw.ALLOC_QUERY: self.slices,
-                gw.USED_QUERY: self.slices_used - self.slices_preemptible,
-                gw.PREEMPTIBLE_QUERY: self.slices_preemptible,
+                gw.NODE_ALLOC_QUERY: (
+                    self.allocatable,
+                    self.slices,
+                    cores + more_cores,
+                    memory + more_memory,
+                ),
+                gw.NODE_USED_QUERY: (
+                    self.used - self.preemptible,
+                    self.slices_used - self.slices_preemptible,
+                    0,
+                    0,
+                ),
+                gw.NODE_USED_FOR_PREEMPTIBLE_QUERY: (
+                    self.used,
+                    self.slices_used,
+                    more_cores,
+                    more_memory,
+                ),
             }
             query = request.query["query"]
             if query not in counts:
@@ -454,11 +470,20 @@ class FakePrometheus:
                 return web.json_response(
                     {"status": "success", "data": {"result": result}}
                 )
+            t4s, slices, cores, memory = counts[query]
+            plenty = 10**6 if query == gw.NODE_ALLOC_QUERY else 0
             samples = [
-                {"metric": {"resource": metric}, "value": [0, str(value)]}
-                for metric, value in (
-                    ("nvidia_com_gpu", counts[query]),
-                    ("nvidia_com_mig_1g_5gb", slices[query]),
+                {
+                    "metric": {"node": node, "resource": metric},
+                    "value": [0, str(value)],
+                }
+                for node, metric, value in (
+                    ("paf-a00", "nvidia_com_gpu", t4s),
+                    ("paf-a00", "cpu", plenty),
+                    ("paf-a00", "memory", plenty * 2**30),
+                    ("geddes-g001", "nvidia_com_mig_1g_5gb", slices),
+                    ("geddes-g001", "cpu", cores),
+                    ("geddes-g001", "memory", memory * 2**30),
                 )
             ]
             result = [] if self.empty else samples
@@ -1823,7 +1848,7 @@ async def test_a_refused_submission_says_how_many_gpus_are_free(env):
     status, reason, _ = await submit(env, gpus="4")
     assert status == 429
     assert (
-        "asks for 4 workers with a GPU of 5 GB or more each, and Ray clusters can take 1 more"
+        "asks for 4 workers with a GPU of 5 GB or more, 8 CPU cores and 32 GB of memory each, and Ray clusters can take 1 more"
         in reason
     )
     assert gw.WORKERS_METADATA in reason and gw.MOST_METADATA in reason
@@ -1837,7 +1862,7 @@ async def test_a_refused_submission_counts_the_worker_that_may_evict_a_preemptib
     status, reason, _ = await submit(env, gpus="2")
     assert status == 429
     assert (
-        "asks for 2 workers with a GPU of 5 GB or more each, and Ray clusters can take 1 more"
+        "asks for 2 workers with a GPU of 5 GB or more, 8 CPU cores and 32 GB of memory each, and Ray clusters can take 1 more"
         in reason
     )
     assert await call(env) == [b"echo:ping"]
@@ -1992,6 +2017,54 @@ async def test_clusters_count_the_gpus_of_each_kind_just_admitted(env):
         "gpu": (1, T4),
         "gpu-preemptible": (1, T4),
     }
+
+
+@pytest.mark.parametrize("room", [(7, 4000), (1000, 31)])
+async def test_a_slice_without_the_cores_or_memory_of_a_worker_is_not_free(env, room):
+    env.prometheus.slices, env.prometheus.slices_room = 14, room
+    await call(env, gpus="2")
+    assert gpus(env) == {"gpu": (1, T4), "gpu-preemptible": (1, T4)}
+
+
+async def test_a_refusal_says_when_smaller_workers_would_fit(env):
+    env.prometheus.used = 8
+    env.prometheus.slices, env.prometheus.slices_room = 14, (7, 4000)
+    status, reason, _ = await submit(env)
+    assert status == 429
+    assert f"ask for smaller workers with {gw.CPUS_METADATA}" in reason
+    env.prometheus.slices_used = 14
+    assert "smaller" not in (await submit(env))[1]
+
+
+async def test_smaller_workers_take_the_slices_that_larger_ones_cannot(env):
+    env.prometheus.slices, env.prometheus.slices_room = 14, (8, 64)
+    await call(env, gpus="4", cpus="2", ram="16")
+    assert gpus(env) == {
+        "mig-1g-5gb": (1, SLICE),
+        "mig-1g-5gb-preemptible": (3, SLICE),
+    }
+
+
+async def test_only_a_guaranteed_worker_takes_the_cores_preemptible_ones_hold(env):
+    env.prometheus.used = 8
+    env.prometheus.slices = 14
+    env.prometheus.slices_room, env.prometheus.slices_evictable = (0, 0), (64, 256)
+    assert await refused(env, gpus="2") == grpc.StatusCode.RESOURCE_EXHAUSTED
+    await call(env)
+    assert gpus(env) == {"mig-1g-5gb": (1, SLICE)}
+    scraped(env)
+    status, reason, _ = await submit(env)
+    assert status == 429
+    assert "Ray clusters can take 0 more" in reason
+
+
+def test_two_gpus_of_a_worker_are_on_one_node():
+    ample = {"cpu": 100.0, "memory": 100.0 * 2**30}
+    node = {"nvidia_com_gpu": 1.0, **ample}
+    room = gw.NodeRoom({"a": node, "b": node}, {}, {})
+    one = gw.Shape("", "1", "16", "8", "32", "1", "1")
+    assert room.free_gpus(one) == {T4: (2, 0)}
+    assert room.free_gpus(dataclasses.replace(one, per_worker="2")) == {T4: (0, 0)}
 
 
 async def test_a_cluster_of_one_gpu_takes_a_preemptible_slice(env):
@@ -2453,26 +2526,55 @@ async def test_stopping_a_job_whose_cluster_is_not_up_removes_it(env):
     assert env.kube.jobs == {}
 
 
-async def test_a_job_whose_workers_never_all_start_is_stopped_and_says_why(env):
-    submission = await submitted(env, gpus="2")
-    kuberay_reports(env, submission, jobStatus="RUNNING")
-    cluster = job_cluster(env)
-    provisioning(env, cluster, age=gw.PROVISION_TIMEOUT_S + 1)
-    await env.gateway.reap_jobs()
-    assert cluster not in live(env)
+def stopped_on_head(env, submission):
+    cluster = job_cluster(env, submission)
     stop = (cluster, "POST", f"/{cluster}/api/jobs/{submission}/stop")
-    assert stop in [call[:3] for call in env.heads.seen]
-    env.kube.clusters.pop(cluster, None)
-    status, _, body = await job_call(env, path=f"/api/jobs/{submission}")
-    assert json.loads(body)["message"] == gw.STOPPED_UNPROVISIONED
+    return stop in [call[:3] for call in env.heads.seen]
+
+
+def waiting_for_workers(env, submission, age, ready=0):
+    """The job runs on its head, which KubeRay does not follow before every worker is up."""
+    cluster = job_cluster(env, submission)
+    provisioning(env, cluster, age=age)
+    env.kube.clusters[cluster]["status"]["readyWorkerReplicas"] = ready
+    env.heads.jobs[cluster] = [running_job(submission)]
+
+
+async def test_a_job_whose_workers_do_not_start_is_stopped_and_says_why(env):
+    submission = await submitted(env)
+    waiting_for_workers(env, submission, age=gw.PROVISION_TIMEOUT_S + 1)
+    await env.gateway.reap_jobs()
+    assert stopped_on_head(env, submission)
+    # KubeRay would make a deleted cluster again.
+    assert job_cluster(env, submission) in live(env)
+    _, _, body = await job_call(env, path=f"/api/jobs/{submission}")
+    details = json.loads(body)
+    assert (details["status"], details["message"]) == (
+        "STOPPED",
+        gw.STOPPED_UNPROVISIONED,
+    )
+    env.heads.jobs[job_cluster(env, submission)] = [
+        running_job(submission, status="STOPPED")
+    ]
+    await env.gateway.reap_jobs()
+    assert suspended(env, submission) == [True]
 
 
 async def test_a_job_still_within_its_time_to_start_is_kept(env):
-    submission = await submitted(env, gpus="2")
-    kuberay_reports(env, submission, jobStatus="RUNNING")
-    provisioning(env, job_cluster(env), age=gw.PROVISION_TIMEOUT_S - 60)
+    submission = await submitted(env)
+    waiting_for_workers(env, submission, age=gw.PROVISION_TIMEOUT_S - 60)
     await env.gateway.reap_jobs()
-    assert job_cluster(env) in live(env)
+    assert not stopped_on_head(env, submission)
+
+
+@pytest.mark.parametrize(("asked", "stopped"), [("most", False), ("gpus", True)])
+async def test_a_job_with_some_of_its_workers_runs_on_if_it_can_start_with_them(
+    env, asked, stopped
+):
+    submission = await submitted(env, **{asked: "4"})
+    waiting_for_workers(env, submission, age=gw.PROVISION_TIMEOUT_S + 1, ready=3)
+    await env.gateway.reap_jobs()
+    assert stopped_on_head(env, submission) is stopped
 
 
 async def test_the_idle_reaper_leaves_a_jobs_cluster_to_kuberay(env):
@@ -3084,9 +3186,9 @@ async def test_a_busy_cluster_stops_only_by_force(env, monkeypatch):
 
 def free_gpus_of(gateway, monkeypatch, free):
     async def answer():
-        return free
+        return free and SimpleNamespace(free_gpus=lambda shape: free)
 
-    monkeypatch.setattr(gateway, "free_gpus", answer)
+    monkeypatch.setattr(gateway, "node_room", answer)
 
 
 async def test_capacity_counts_workers_of_a_shape_at_both_sites(nrp_env, monkeypatch):

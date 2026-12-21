@@ -154,8 +154,10 @@ See [Reading data via XRootD](guide-dask-gateway.md#environment-variables).
 
 ### A submission fails with "Ray clusters can take N more now"
 
-Fewer GPUs are free than you ask for: try again later, or ask for up to
-as many with `af-max-workers` — see
+Fewer GPUs are free than you ask for, or their nodes lack the CPU cores and
+memory of your workers: try again later, ask for up to as many with
+`af-max-workers`, or for smaller workers with `af-cpus-per-worker` and
+`af-ram-per-worker-gb` — see
 [Settings](guide-ray-train.md#settings).
 
 ### A submission fails because my cluster "runs other settings, and tasks or jobs"

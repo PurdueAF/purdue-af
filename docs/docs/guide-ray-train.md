@@ -616,7 +616,10 @@ client = JobSubmissionClient(
 ## Good to know
 
 * **GPUs.** A GPU is a 5 GB slice of an A100 or a 16 GB T4, whichever is
-  free.
+  free. It counts as free only if its node also has the CPU cores and memory of
+  a worker: smaller workers may fit where the default ones do not.
+* **Start.** A job that does not have the GPUs it needs to start within 10
+  minutes is stopped, and its status says so.
 * **Shared GPUs.** All your GPUs but one can be taken back while a job runs,
   and return when they are free again. The scripts of this guide carry on when
   that happens.
