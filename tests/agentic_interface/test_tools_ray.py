@@ -18,6 +18,7 @@ CLUSTER = f"{GATEWAY}/af/cluster"
 
 PURDUE = {
     "known": True,
+    "worker": {"cpus": 4, "memory_gb": 24},
     "workers_free": 5,
     "workers_preemptible": 3,
     "workers_most": 22,
@@ -68,11 +69,16 @@ def tools():
 @respx.mock
 async def test_capacity_names_the_shape_and_both_sites(tools):
     route = respx.get(CAPACITY).respond(200, json={"purdue": PURDUE, "nrp": NRP})
-    out = await tools["get_ray_capacity"](min_gpu_memory_gb=16, workers=8)
+    out = await tools["get_ray_capacity"](
+        min_gpu_memory_gb=16, workers=8, cpus_per_worker=4, ram_per_worker_gb=24
+    )
     query = route.calls.last.request.url.params
     assert query["af-min-gpu-memory-gb"] == "16"
     assert query["af-gpus-per-worker"] == "1"
+    assert query["af-cpus-per-worker"] == "4"
+    assert query["af-ram-per-worker-gb"] == "24"
     assert "Purdue: 5 workers free" in out
+    assert "each has 4 CPU cores and 24 GB" in out
     assert "8 workers: do not fit now" in out
     assert "NRP: 12 workers free" in out
     assert "8 workers: fit now" in out

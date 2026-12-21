@@ -144,13 +144,15 @@ def _fmt_purdue(purdue: dict[str, Any], workers: Optional[int]) -> list[str]:
             "Purdue: free workers unknown now, the monitoring system does not "
             f"answer. A job there has at most {purdue.get('workers_most')} workers."
         ]
+    size = purdue["worker"]
     lines = [
         f"Purdue: {purdue['workers_free']} workers free now, of at most "
-        f"{purdue['workers_most']} for a job."
+        f"{purdue['workers_most']} for a job; each has {size['cpus']} CPU cores and "
+        f"{size['memory_gb']} GB. Smaller workers may fit where these do not."
     ]
     lines += [
         f"  {kind['memory_gb']:g} GB GPU: {kind['workers_free']} free, "
-        f"{kind['workers_preemptible']} on GPUs other users' preemptible workers hold"
+        f"{kind['workers_preemptible']} more in place of preemptible workers"
         for kind in purdue["kinds"]
     ]
     if workers:
@@ -225,6 +227,8 @@ def register(mcp: MCPServer) -> None:
         min_gpu_memory_gb: Optional[float] = None,
         gpus_per_worker: int = 1,
         workers: Optional[int] = None,
+        cpus_per_worker: Optional[int] = None,
+        ram_per_worker_gb: Optional[int] = None,
     ) -> str:
         """How many Ray workers of a shape are free now, at Purdue and on NRP.
 
@@ -232,9 +236,14 @@ def register(mcp: MCPServer) -> None:
             min_gpu_memory_gb: The least memory of a GPU: 16 for T4s. Any GPU by default.
             gpus_per_worker: GPUs of each worker, for a model on several GPUs. One by default.
             workers: A number of workers to check against what is free.
+            cpus_per_worker: CPU cores of each worker, at Purdue.
+            ram_per_worker_gb: Memory of each worker in GB, at Purdue.
         """
         params = _settings(
-            min_gpu_memory_gb=min_gpu_memory_gb, gpus_per_worker=gpus_per_worker
+            min_gpu_memory_gb=min_gpu_memory_gb,
+            gpus_per_worker=gpus_per_worker,
+            cpus_per_worker=cpus_per_worker,
+            ram_per_worker_gb=ram_per_worker_gb,
         )
         resp = await _gateway(
             "GET", "/af/capacity", action="read Ray capacity", params=params

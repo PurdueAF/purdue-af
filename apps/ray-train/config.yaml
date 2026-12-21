@@ -7,7 +7,7 @@ jobRecordSeconds: 3600
 # How long a call waits for a head to start, or for an old cluster to go.
 startTimeoutSeconds: 600
 startPollSeconds: 5
-# How long a cluster may wait for the last of its workers before it is removed.
+# How long a cluster may wait for the last of its workers before it is removed, or a job for those it starts with before it is stopped.
 provisionTimeoutSeconds: 600
 reapEverySeconds: 60
 codePollSeconds: 10

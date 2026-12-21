@@ -13,8 +13,10 @@ for a session.
 """
 
 PREEMPTIBLE_PRIORITY_CLASS = "medium-priority-preemptible"
+# Dask burst workers and krab, which PREEMPTIBLE_PRIORITY_CLASS preempts too.
+LOW_PRIORITY_CLASS = "low-priority-preemptible"
 # Every class a session preempts: Ray's extra workers, Dask burst workers, krab.
-SESSION_PREEMPTS = (PREEMPTIBLE_PRIORITY_CLASS, "low-priority-preemptible")
+SESSION_PREEMPTS = (PREEMPTIBLE_PRIORITY_CLASS, LOW_PRIORITY_CLASS)
 
 GPU_METRICS = {
     "nvidia.com/mig-1g.5gb": "nvidia_com_mig_1g_5gb",
@@ -58,25 +60,25 @@ USED_QUERY = (
     + _PREEMPTIBLE
     + ")"
 )
-# The GPUs USED_QUERY leaves out: those preemptible pods hold.
-PREEMPTIBLE_QUERY = (
-    "sum by (resource) ("
-    + _REQUESTED
-    + " * on (namespace, pod) group_left() group by (namespace, pod) ("
-    + _PREEMPTIBLE
-    + "))"
-)
-
-# Per node, what a session can be scheduled on: allocatable, and what pods it cannot preempt request.
+# Per node, what a pod can be scheduled on: allocatable, and what pods it cannot preempt request.
 _FIT_RESOURCE = 'resource=~"cpu|memory|nvidia_com_(mig_.+|gpu)"'
 NODE_ALLOC_QUERY = (
     "sum by (node, resource) ("
     "kube_node_status_allocatable{" + _FIT_RESOURCE + "}" + _NODE_SCOPE + ")"
 )
-NODE_USED_QUERY = (
-    "sum by (node, resource) (("
-    + _requested(_FIT_RESOURCE)
-    + ') unless on (namespace, pod) kube_pod_info{priority_class=~"'
-    + "|".join(SESSION_PREEMPTS)
-    + '"})'
-)
+
+
+def _node_used(preempted: tuple[str, ...]) -> str:
+    return (
+        "sum by (node, resource) (("
+        + _requested(_FIT_RESOURCE)
+        + ') unless on (namespace, pod) kube_pod_info{priority_class=~"'
+        + "|".join(preempted)
+        + '"})'
+    )
+
+
+# For a pod of the default priority: a session, or a guaranteed Ray worker.
+NODE_USED_QUERY = _node_used(SESSION_PREEMPTS)
+# For a pod of the preemptible PriorityClass, which preempts no other of its class.
+NODE_USED_FOR_PREEMPTIBLE_QUERY = _node_used((LOW_PRIORITY_CLASS,))
