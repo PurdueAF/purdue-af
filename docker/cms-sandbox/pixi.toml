@@ -1,0 +1,42 @@
+[workspace]
+name = "cms-sandbox"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+# A new release waits a week before it can enter the image.
+exclude-newer = "7d"
+
+[dependencies]
+python = "3.12.*"
+# CMS data, in and out
+root = "*"
+xrootd = "*"
+fsspec-xrootd = "*"
+uproot = "*"
+awkward = "*"
+coffea = "*"
+correctionlib = "*"
+h5py = "*"
+pyarrow = "*"
+# Analysis
+hist = "*"
+iminuit = "*"
+matplotlib-base = "*"
+mplhep = "*"
+numba = "*"
+numpy = "*"
+pyhf = "*"
+scikit-learn = "*"
+scipy = "*"
+vector = "*"
+xgboost = "*"
+# What an agent works with
+cmake = "*"
+cxx-compiler = "*"
+gdb = "*"
+git = "*"
+ipython = "*"
+jq = "*"
+make = "*"
+pytest = "*"
+ripgrep = "*"
+curl = "*"

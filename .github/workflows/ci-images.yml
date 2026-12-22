@@ -225,6 +225,14 @@ jobs:
           - name: interlink-kubernetes-plugin
             dockerfile: docker/interlink-kubernetes-plugin/Dockerfile
             context: .
+          - name: cms-sandbox
+            dockerfile: docker/cms-sandbox/Dockerfile
+            context: .
+            free_disk: true
+            uncached: true
+          - name: cms-sandbox-broker
+            dockerfile: docker/cms-sandbox-broker/Dockerfile
+            context: .
     name: aux ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
