@@ -383,6 +383,11 @@ hub:
       display: false
       oauth_client_allowed_scopes:
         ["tokens!user", "read:users!user", "servers!user"]
+    # Sign-in of the CMS sandboxes page (github.com/kondratyevd/cms-sandbox), opened through a port-forward. No role names it, so only hub admins get in.
+    cms-sandbox:
+      oauth_redirect_uri: "http://localhost:8000/signed-in"
+      display: false
+      oauth_client_allowed_scopes: ["read:users!user"]
   loadRoles:
     # Replaces the default role, so it keeps self. Without the service scope only admins could link on Mattermost.
     user:
