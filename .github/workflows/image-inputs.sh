@@ -90,6 +90,20 @@ paths_for() {
 			.github/workflows/image-inputs.sh
 		EOF
 		;;
+	cms-sandbox)
+		cat <<-EOF
+			docker/cms-sandbox
+			.github/workflows/ci-images.yml
+			.github/workflows/image-inputs.sh
+		EOF
+		;;
+	cms-sandbox-broker)
+		cat <<-EOF
+			docker/cms-sandbox-broker
+			.github/workflows/ci-images.yml
+			.github/workflows/image-inputs.sh
+		EOF
+		;;
 	pixi-base)
 		cat <<-EOF
 			pixi/base

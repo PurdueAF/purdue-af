@@ -201,6 +201,12 @@
       groupName: 'ray-nrp-image',
     },
     {
+      // Hostile code enters a sandbox first as a fresh release: each one waits a week.
+      matchFileNames: ['docker/cms-sandbox/**', 'docker/cms-sandbox-broker/**'],
+      groupName: 'cms-sandbox-images',
+      minimumReleaseAge: '7 days',
+    },
+    {
       matchFileNames: ['docker/af-node-monitor/**'],
       groupName: 'af-node-monitor-image',
     },

@@ -82,6 +82,8 @@ Whether the ref behind each component holds what is on `main`
 ![interlink-slurm-plugin][image-interlink-slurm-plugin]
 ![interlink-kubernetes-plugin][image-interlink-kubernetes-plugin]
 ![ray-nrp][image-ray-nrp]
+![cms-sandbox][image-cms-sandbox]
+![cms-sandbox-broker][image-cms-sandbox-broker]
 
 **Environments** — released with the purdue-af image the hub runs.
 
@@ -148,6 +150,8 @@ How a change reaches the cluster, version rules and rollback:
 [image-interlink-slurm-plugin]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/image-interlink-slurm-plugin.json
 [image-interlink-kubernetes-plugin]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/image-interlink-kubernetes-plugin.json
 [image-ray-nrp]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/image-ray-nrp.json
+[image-cms-sandbox]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/image-cms-sandbox.json
+[image-cms-sandbox-broker]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/image-cms-sandbox-broker.json
 [env-pixi-base]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/env-pixi-base.json
 [env-pixi-global]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/env-pixi-global.json
 [status-pending]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/PurdueAF/purdue-af/status/badges/_pending.json
