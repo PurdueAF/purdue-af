@@ -9,7 +9,7 @@ either image.
 
 | File | What it is |
 | --- | --- |
-| `pixi.toml`, `pixi.lock` | the environment; a release enters a week after it appears |
+| `pixi.toml`, `pixi.lock` | the environment, with the machine-learning libraries in their CUDA 12 builds; a release enters a week after it appears |
 | `package.json`, `package-lock.json` | OpenCode, the agent |
 | `Dockerfile` | adds gVisor, pinned by checksum |
 
