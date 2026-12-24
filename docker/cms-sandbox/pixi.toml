@@ -1,9 +1,14 @@
 [workspace]
 name = "cms-sandbox"
 channels = ["conda-forge"]
-platforms = ["linux-64"]
+# The CUDA builds also run without a GPU.
+platforms = [{ name = "linux-64-cuda", subdir = "linux-64", cuda = "12.9" }]
 # A new release waits a week before it can enter the image.
 exclude-newer = "7d"
+
+[activation.env]
+# Keras otherwise looks for TensorFlow.
+KERAS_BACKEND = "torch"
 
 [dependencies]
 python = "3.12.*"
@@ -25,10 +30,33 @@ mplhep = "*"
 numba = "*"
 numpy = "*"
 pyhf = "*"
-scikit-learn = "*"
 scipy = "*"
 vector = "*"
-xgboost = "*"
+# Machine learning
+blackjax = "*"
+catboost = "*"
+cupy = "*"
+einops = "*"
+flax = "*"
+jax = "*"
+jaxlib = { version = "*", build = "*cuda*" }
+keras = "*"
+lightgbm = "*"
+lightning = "*"
+numpyro = "*"
+onnx = "*"
+onnxruntime = "*"
+optax = "*"
+optuna = "*"
+pyro-ppl = "*"
+pytorch-gpu = "*"
+pytorch_geometric = "*"
+safetensors = "*"
+scikit-learn = "*"
+shap = "*"
+torchmetrics = "*"
+transformers = "*"
+xgboost = { version = "*", build = "*cuda*" }
 # What an agent works with
 cmake = "*"
 cxx-compiler = "*"

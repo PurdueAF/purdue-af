@@ -4,7 +4,9 @@ FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a63
 COPY --from=ghcr.io/prefix-dev/pixi:0.87.0 /usr/local/bin/pixi /usr/local/bin/pixi
 WORKDIR /opt/sandbox
 COPY docker/cms-sandbox/pixi.toml docker/cms-sandbox/pixi.lock ./
-RUN pixi install --locked \
+# The GPU builds need CUDA, which a build machine does not have.
+RUN export CONDA_OVERRIDE_CUDA=12.9 \
+    && pixi install --locked \
     && pixi shell-hook --locked --shell bash > activate.sh \
     && rm -rf /root/.cache
 ADD --checksum=sha256:b5bd0807826324586e85176de56cecbcd19ef8504fa406f063336c91921c191e \
@@ -28,4 +30,5 @@ USER 1000:1000
 RUN HOME=/tmp/home /opt/harness/bin/opencode --version \
     && /opt/gvisor/runsc --version \
     && bash -c '. /opt/sandbox/activate.sh && root-config --version && git --version && python -c "import ROOT, awkward, coffea, correctionlib, uproot, xgboost"' \
+    && bash -c '. /opt/sandbox/activate.sh && python -c "import blackjax, catboost, cupy, flax, keras, lightgbm, lightning, numpyro, onnxruntime, optax, optuna, pyro, shap, torch_geometric, torchmetrics, transformers; import jax, torch; print(jax.__version__, torch.__version__, torch._C._cuda_getArchFlags())"' \
     && rm -rf /tmp/home
