@@ -6,6 +6,10 @@ platforms = [{ name = "linux-64-cuda", subdir = "linux-64", cuda = "12.9" }]
 # A new release waits a week before it can enter the image.
 exclude-newer = "7d"
 
+[activation.env]
+# Keras otherwise looks for TensorFlow.
+KERAS_BACKEND = "torch"
+
 [dependencies]
 python = "3.12.*"
 # CMS data, in and out
