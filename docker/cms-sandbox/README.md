@@ -11,7 +11,8 @@ either image.
 | --- | --- |
 | `pixi.toml`, `pixi.lock` | the environment, with the machine-learning libraries in their CUDA 12 builds; a release enters a week after it appears |
 | `package.json`, `package-lock.json` | OpenCode, the agent |
-| `Dockerfile` | adds gVisor, pinned by checksum |
+| `web/` | d3, three.js and esbuild for pages that an agent makes, and a check that such a page runs |
+| `Dockerfile` | adds gVisor, pinned by checksum, and the headless Chromium of Playwright |
 
 After a change to a `pixi.toml`, run `pixi lock` beside it and commit the lock.
 A task names the images by digest.
