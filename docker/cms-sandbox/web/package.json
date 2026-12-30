@@ -1,0 +1,9 @@
+{
+  "name": "cms-sandbox-web",
+  "private": true,
+  "dependencies": {
+    "d3": "7.9.2",
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}

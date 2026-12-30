@@ -32,6 +32,9 @@ numpy = "*"
 pyhf = "*"
 scipy = "*"
 vector = "*"
+# Pages that people use: the browser for them comes with the image, and JSROOT with ROOT
+playwright-python = "*"
+plotly = "*"
 # Machine learning
 blackjax = "*"
 catboost = "*"
